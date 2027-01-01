@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var alarmOverlay = AlarmOverlayPresenter()
 
     var body: some View {
         ZStack {
@@ -10,7 +11,7 @@ struct RootView: View {
 
             TabView(selection: $store.tab) {
                 HomeView()
-                    .tabItem { Label("盯播", systemImage: "dot.radiowaves.left.and.right") }
+                    .tabItem { Label("盯播", systemImage: "eye.fill") }
                     .tag(AppTab.watch)
 
                 AppsView()
@@ -119,24 +120,27 @@ struct RootView: View {
         .sheet(isPresented: $store.showUsage) {
             UsageSheet()
         }
-        .fullScreenCover(isPresented: alarmPresented) {
-            AlarmView()
-                .environmentObject(store)
+        .onAppear {
+            syncAlarmOverlay()
+        }
+        .onChange(of: store.isAlarming) { _, _ in
+            syncAlarmOverlay()
+        }
+        .onChange(of: store.settings.fullScreenAlarm) { _, _ in
+            syncAlarmOverlay()
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
                 store.handleForeground()
+            } else if newPhase == .background {
+                store.handleBackground()
             }
+            syncAlarmOverlay()
         }
     }
 
-    private var alarmPresented: Binding<Bool> {
-        Binding(
-            get: { store.isAlarming && store.settings.fullScreenAlarm },
-            set: { newValue in
-                if !newValue { store.stopAlarm() }
-            }
-        )
+    private func syncAlarmOverlay() {
+        alarmOverlay.update(store: store, sceneActive: scenePhase == .active)
     }
 }
 
@@ -156,10 +160,10 @@ struct BroadcastGuideOverlay: View {
                     ProgressView()
                         .tint(Palette.accent)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("等待开始屏幕识别…")
+                        Text("等待系统确认")
                             .font(.system(size: 17, weight: .heavy))
                             .foregroundStyle(Palette.text)
-                        Text("请在系统弹窗里选中「盯播」，再点「开始直播」")
+                        Text("选择「盯播」并开始直播")
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(Palette.text2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -168,9 +172,9 @@ struct BroadcastGuideOverlay: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    guideRow(number: "1", text: "系统弹出「直播屏幕」后，在列表里选中「盯播」")
-                    guideRow(number: "2", text: "点最下方的「开始直播」")
-                    guideRow(number: "3", text: "回到盯播看到「已扫描」后，切回直播 App")
+                    guideRow(number: "1", text: "选择「盯播」")
+                    guideRow(number: "2", text: "点击「开始直播」")
+                    guideRow(number: "3", text: "切回直播间并保持亮屏")
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -179,7 +183,7 @@ struct BroadcastGuideOverlay: View {
                             .font(.system(size: 11.5, weight: .bold))
                             .foregroundStyle(Palette.warning)
                             .padding(.top, 1)
-                        Text("列表里如果显示的是抖音、ChatGPT 等其他 App，说明还没选到盯播，选中的话会变成它们的录屏。请重新打开弹窗并选中「盯播」；若已经误选并开始录屏，先到控制中心停止屏幕录制再来。")
+                        Text("如果误选其他 App，请停止屏幕录制后重试。")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(Palette.text2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -214,15 +218,11 @@ struct BroadcastGuideOverlay: View {
                     }
                     .frame(width: 92)
 
-                    FilledButton(title: "重新打开系统弹窗", systemImage: "record.circle", height: 48) {
+                    FilledButton(title: "打开系统弹窗", systemImage: "record.circle", height: 48) {
                         store.reopenBroadcastPicker()
                     }
                 }
 
-                Text("没看到弹窗？点上面按钮再打开一次")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(Palette.text3)
-                    .frame(maxWidth: .infinity, alignment: .center)
             }
             .padding(18)
             .background(
@@ -253,3 +253,4 @@ struct BroadcastGuideOverlay: View {
         }
     }
 }
+

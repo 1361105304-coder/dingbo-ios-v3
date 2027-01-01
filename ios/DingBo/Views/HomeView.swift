@@ -5,12 +5,11 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 header
                 WatchHeroCard()
                 RoomInputCard()
                 RecentRoomsCard()
-                footer
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
@@ -27,7 +26,7 @@ struct HomeView: View {
                     .fill(Palette.accentGradient)
                     .frame(width: 40, height: 40)
                     .shadow(color: Palette.accent.opacity(0.28), radius: 12, y: 5)
-                Image(systemName: "dot.radiowaves.left.and.right")
+                Image(systemName: "eye.fill")
                     .font(.system(size: 17, weight: .heavy))
                     .foregroundStyle(.white)
             }
@@ -35,9 +34,7 @@ struct HomeView: View {
                 Text("盯播")
                     .font(.system(size: 25, weight: .heavy))
                     .foregroundStyle(Palette.text)
-                Text("直播结束，叫醒你")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(Palette.text3)
+                
             }
             Spacer()
             Button {
@@ -97,206 +94,137 @@ struct HomeView: View {
 
 struct WatchHeroCard: View {
     @EnvironmentObject private var store: AppStore
+    @State private var showQuality = false
+    @State private var draftQuality: RecordingQuality = .hd
     @State private var showSystemPicker = false
-
+    private var busy: Bool { store.monitoring || store.awaitingBroadcast }
     private var phase: WatchPhase { store.watchPhase }
 
-    private var signalInfo: (text: String, color: Color) {
-        if phase == .reviewing {
-            return ("复核中：已命中 \(store.hits)/\(store.need) 次，稳定后立即响铃", Palette.warning)
-        }
-        if phase == .ended {
-            return ("已确认下播", Palette.danger)
-        }
-        if !store.lastMatched.isEmpty {
-            let zone = store.lastZone == "top" ? "顶部横幅" : "整屏识别"
-            return ("刚才识别到「\(store.lastMatched)」· \(zone)", Palette.text2)
-        }
-        return ("正在识别画面 · 约 0.9 秒一次 · 切回直播 App 并保持亮屏", Palette.text3)
-    }
-
     var body: some View {
-        VStack(spacing: 0) {
-            topRow
-            WatchDial(
-                phase: phase,
-                startedAt: store.watchStartedAt,
-                hits: store.hits,
-                need: store.need
-            )
-            .padding(.top, 14)
-            .padding(.bottom, 12)
-            roomLine
-            cta
-                .padding(.top, 14)
-        }
-        .padding(20)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: 32, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [Palette.heroTop, Palette.heroBottom],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [phase.accent.opacity(phase == .idle ? 0.05 : 0.13), Color.clear],
-                            center: .center,
-                            startRadius: 0,
-                            endRadius: 180
-                        )
-                    )
-                    .frame(width: 360, height: 360)
-                    .blur(radius: 12)
-                    .offset(y: 14)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-            .shadow(color: Palette.shadow, radius: 26, x: 0, y: 14)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 32, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            phase.accent.opacity(phase == .idle ? 0.20 : 0.5),
-                            Palette.stroke,
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-        )
-    }
-
-    private var topRow: some View {
-        HStack {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(phase.accent)
-                    .frame(width: 7, height: 7)
-                Text(store.monitoring ? store.statusLabel : "未布防")
-                    .font(.system(size: 12.5, weight: .heavy))
-                    .foregroundStyle(phase == .idle ? Palette.text2 : phase.accent)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
-            .background(Capsule().fill(phase.accent.opacity(phase == .idle ? 0.08 : 0.12)))
-
-            Spacer()
-
-            if store.monitoring {
-                HStack(spacing: 5) {
-                    Image(systemName: "viewfinder")
-                        .font(.system(size: 11, weight: .bold))
-                    Text("已扫描 \(store.scans) 次")
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .center, spacing: 15) {
+                ZStack {
+                    Circle().fill(phase.accent.opacity(0.12)).frame(width: 76, height: 76)
+                    Circle().strokeBorder(phase.accent.opacity(0.25), lineWidth: 2).frame(width: 62, height: 62)
+                    Image(systemName: phase.symbol).font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(phase.accent)
                 }
-                .foregroundStyle(Palette.text3)
-            } else {
-                HStack(spacing: 5) {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 11, weight: .bold))
-                    Text("本机识别 · 不上传")
-                        .font(.system(size: 12, weight: .semibold))
-                }
-                .foregroundStyle(Palette.text3)
-            }
-        }
-    }
-
-    private var roomLine: some View {
-        HStack(spacing: 10) {
-            if let room = store.activeRoom {
-                PlatformAvatar(platform: room.platform, size: 30)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(room.title)
-                        .font(.system(size: 14, weight: .bold))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(store.monitoring ? phase.headline : store.awaitingBroadcast ? "等待授权" : "准备盯播")
+                        .font(.system(size: 27, weight: .bold))
                         .foregroundStyle(Palette.text)
-                        .lineLimit(1)
-                    Text(room.subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Palette.text3)
-                        .lineLimit(1)
+                    if let room = store.activeRoom {
+                        Text(room.title).lineLimit(1).font(.subheadline).foregroundStyle(Palette.text2)
+                    } else {
+                        Text(store.monitoring ? "正在识别直播画面" : "进入直播间后启动")
+                            .font(.subheadline).foregroundStyle(Palette.text2)
+                    }
+                    if store.monitoring {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(durationText(Int(max(0, context.date.timeIntervalSince(store.watchStartedAt ?? context.date)))) + "  ·  " + String(store.scans) + " 次扫描")
+                                .font(.caption.monospacedDigit()).foregroundStyle(Palette.text3)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            if phase == .reviewing {
+                Label("复核 " + String(store.hits) + "/" + String(store.need), systemImage: "waveform.badge.magnifyingglass")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.warning)
+            }
+            Divider()
+            recordingRow
+            if store.monitoring {
+                HStack(spacing: 10) {
+                    OutlineButton(title: "停止盯播", systemImage: "stop.fill", tint: Palette.text, height: 52) { store.stopMonitoring() }
+                    FilledButton(title: "回直播间", systemImage: "arrow.up.right", height: 52) { store.returnToRoom() }
                 }
             } else {
-                Image(systemName: "link")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Palette.text3)
-                Text("还没选定直播间 · 用链接打开后显示主播")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Palette.text2)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(Palette.fill)
-        )
-    }
-
-    @ViewBuilder
-    private var cta: some View {
-        if store.monitoring {
-            VStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    OutlineButton(title: "停止", systemImage: "stop.fill", tint: Palette.text, height: 54) {
-                        store.stopMonitoring()
-                    }
-                    .frame(width: 112)
-
-                    FilledButton(title: "回到直播间", systemImage: "arrow.up.right.square.fill", height: 54) {
-                        store.returnToRoom()
-                    }
-                }
-                Text(signalInfo.text)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(signalInfo.color)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        } else {
-            VStack(spacing: 10) {
-                FilledButton(title: "我已进房，开始盯播", systemImage: "record.circle", height: 58) {
+                FilledButton(title: "开始盯播", systemImage: "play.fill", height: 54) {
                     store.prepareForStart()
                     BroadcastStarter.start()
                 }
-                Text("会弹出系统录屏确认，选「盯播」并点「开始直播」\n然后切回直播 App，下播时立刻响铃提醒")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Palette.text3)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                .disabled(store.awaitingBroadcast)
+                HStack {
+                    Text("系统屏幕识别 · 本机处理")
+                        .font(.caption).foregroundStyle(Palette.text3)
+                    Spacer()
+                    Button("系统按钮") { showSystemPicker.toggle() }
+                        .font(.caption.weight(.semibold)).foregroundStyle(Palette.accent)
+                }
+                if showSystemPicker { BroadcastPickerView().frame(maxWidth: .infinity) }
+            }
+        }
+        .glassCard(radius: 22, padding: 20)
+        .sheet(isPresented: $showQuality) {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Text("录制画质").font(.title2.bold())
+                    Spacer()
+                    Button("取消") { showQuality = false }.foregroundStyle(Palette.text2)
+                }
+                Text("录制屏幕及直播声音，结束后保存至相册。")
+                    .font(.subheadline).foregroundStyle(Palette.text2)
+                ForEach(RecordingQuality.allCases) { q in
+                    Button {
+                        draftQuality = q
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(q.title).font(.headline).foregroundStyle(Palette.text)
+                                Text(q.subtitle).font(.caption).foregroundStyle(Palette.text2)
+                            }
+                            Spacer()
+                            Image(systemName: draftQuality == q ? "checkmark.circle.fill" : "circle")
+                                .font(.title3).foregroundStyle(draftQuality == q ? Palette.accent : Palette.text3)
+                        }.padding(15).background(Palette.fill, in: RoundedRectangle(cornerRadius: 14))
+                    }.buttonStyle(.plain)
+                }
+                FilledButton(title: "开启录像", systemImage: "video.fill", height: 54) {
+                    let q = draftQuality
+                    showQuality = false
+                    Task { await store.enableRecording(q) }
+                }
+            }
+            .padding(24)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
 
+    private var recordingRow: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 12) {
+                Image(systemName: "video")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(store.recordingEnabled ? Palette.danger : Palette.text2)
+                    .frame(width: 40, height: 40)
+                    .background(Palette.fill, in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("同时录像").font(.headline).foregroundStyle(Palette.text)
+                    Text(store.recordingStatus ?? (store.recordingEnabled ? "盯播 + 录像" : "仅盯播，不保存画面"))
+                        .font(.caption).foregroundStyle(Palette.text2)
+                }
+                Spacer()
+                Toggle("同时录像", isOn: Binding(get: { store.recordingEnabled }, set: { enabled in
+                    if enabled { draftQuality = .hd; showQuality = true }
+                    else { store.recordingEnabled = false }
+                }))
+                .labelsHidden().tint(Palette.accent).disabled(busy)
+            }
+            if store.recordingEnabled {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        showSystemPicker.toggle()
-                    }
+                    draftQuality = store.recordingQuality
+                    showQuality = true
                 } label: {
-                    Text(showSystemPicker ? "收起系统按钮" : "弹窗没出来？用系统按钮启动")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(Palette.accent)
-                        .underline()
-                }
-                .buttonStyle(.plain)
-
-                if showSystemPicker {
-                    VStack(spacing: 8) {
-                        BroadcastPickerView()
-                        Text("点上面的圆点 → 选「盯播」→ 点「开始直播」")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Palette.text2)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(.top, 2)
-                }
+                    HStack {
+                        Text("录制画质").foregroundStyle(Palette.text2)
+                        Spacer()
+                        Text(store.recordingQuality.title).fontWeight(.semibold).foregroundStyle(Palette.text)
+                        if !busy { Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.text3) }
+                    }.font(.subheadline).padding(12)
+                    .background(Palette.fill, in: RoundedRectangle(cornerRadius: 12))
+                }.buttonStyle(.plain).disabled(busy)
             }
         }
     }
@@ -406,3 +334,4 @@ struct WatchDial: View {
         return "已盯 " + durationText(Int(max(0, now.timeIntervalSince(startedAt))))
     }
 }
+

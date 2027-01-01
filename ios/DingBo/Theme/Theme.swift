@@ -38,12 +38,12 @@ extension UIColor {
 /// 浅色：雾白底 + 纯白卡片 + 蓝色主按钮；深色：深空蓝黑 + 抬升卡片 + 亮蓝强调。
 enum Palette {
     // 背景 / 卡片 / 输入框
-    static let bg = Color.adaptive(light: 0xF2F5FA, dark: 0x080C14)
+    static let bg = Color.adaptive(light: 0xF4F5F7, dark: 0x101318)
     static let bgLift = Color.adaptive(light: 0xFFFFFF, dark: 0x121A28)
     static let heroTop = Color.adaptive(light: 0xFFFFFF, dark: 0x152034)
-    static let heroBottom = Color.adaptive(light: 0xF6F9FF, dark: 0x0C1320)
-    static let cardTop = Color.adaptive(light: 0xFFFFFF, dark: 0x172130)
-    static let cardBottom = Color.adaptive(light: 0xFFFFFF, dark: 0x101724)
+    static let heroBottom = Color.adaptive(light: 0xFFFFFF, dark: 0x0C1320)
+    static let cardTop = Color.adaptive(light: 0xFFFFFF, dark: 0x1A1E25)
+    static let cardBottom = Color.adaptive(light: 0xFFFFFF, dark: 0x1A1E25)
     static let elevated = Color.adaptive(light: 0xFFFFFF, dark: 0x1A2436)
     static let field = Color.adaptive(light: 0xF2F6FC, dark: 0x0A111C)
 
@@ -57,20 +57,20 @@ enum Palette {
     static let shadow = Color.adaptive(light: 0x194B8F, lightAlpha: 0.10, dark: 0x000000, darkAlpha: 0.45)
 
     // 文字
-    static let text = Color.adaptive(light: 0x0D1A2B, dark: 0xF2F5FA)
+    static let text = Color.adaptive(light: 0x0D1A2B, dark: 0xF4F5F7)
     static let text2 = Color.adaptive(light: 0x5A6B80, dark: 0x9BA8BC)
-    static let text3 = Color.adaptive(light: 0x91A0B4, dark: 0x64718A)
+    static let text3 = Color.adaptive(light: 0x647185, dark: 0x9AA5B4)
 
     // 语义色（支付宝蓝 + 功能色）
-    static let accent = Color.adaptive(light: 0x1677FF, dark: 0x4A96FF)
-    static let accentHi = Color.adaptive(light: 0x3D98FF, dark: 0x74B4FF)
+    static let accent = Color.adaptive(light: 0x2559E9, dark: 0x7396FF)
+    static let accentHi = Color.adaptive(light: 0x2559E9, dark: 0x74B4FF)
     static let cyan = Color.adaptive(light: 0x00A6FF, dark: 0x3CC2FF)
     static let warning = Color.adaptive(light: 0xFF8A00, dark: 0xFFB04D)
     static let success = Color.adaptive(light: 0x00B578, dark: 0x2BD3A0)
     static let danger = Color.adaptive(light: 0xFA2C19, dark: 0xFF6257)
 
     static let accentGradient = LinearGradient(
-        colors: [Color.adaptive(light: 0x3D98FF, dark: 0x4A96FF), Color.adaptive(light: 0x146EF5, dark: 0x146EF5)],
+        colors: [Color.adaptive(light: 0x2559E9, dark: 0x7396FF), Color.adaptive(light: 0x2559E9, dark: 0x2559E9)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
@@ -147,7 +147,7 @@ extension LogEntry.Kind {
 
 /// 简约卡片：自适应底色 + 细描边 + 轻投影
 struct GlassCardModifier: ViewModifier {
-    var radius: CGFloat = 24
+    var radius: CGFloat = 20
     var padding: CGFloat = 18
 
     func body(content: Content) -> some View {
@@ -163,7 +163,7 @@ struct GlassCardModifier: ViewModifier {
                             endPoint: .bottomTrailing
                         )
                     )
-                    .shadow(color: Palette.cardShadow, radius: 22, x: 0, y: 10)
+                    .shadow(color: Palette.cardShadow.opacity(0.25), radius: 4, x: 0, y: 2)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -173,7 +173,7 @@ struct GlassCardModifier: ViewModifier {
 }
 
 extension View {
-    func glassCard(radius: CGFloat = 24, padding: CGFloat = 18) -> some View {
+    func glassCard(radius: CGFloat = 20, padding: CGFloat = 18) -> some View {
         modifier(GlassCardModifier(radius: radius, padding: padding))
     }
 }
@@ -181,39 +181,7 @@ extension View {
 /// 页面背景：底色 + 两团很淡的蓝 / 青环境光（浅色更淡，深色稍亮）
 struct AppBackdrop: View {
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Palette.bg
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                Color.adaptive(light: 0x1677FF, lightAlpha: 0.09, dark: 0x2F8BFF, darkAlpha: 0.22),
-                                Color.clear,
-                            ],
-                            center: .center,
-                            startRadius: 0,
-                            endRadius: geo.size.width * 0.72
-                        )
-                    )
-                    .frame(width: geo.size.width * 1.5, height: geo.size.width * 1.5)
-                    .position(x: geo.size.width * 0.05, y: -geo.size.width * 0.12)
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                Color.adaptive(light: 0x00A6FF, lightAlpha: 0.07, dark: 0x00A6FF, darkAlpha: 0.13),
-                                Color.clear,
-                            ],
-                            center: .center,
-                            startRadius: 0,
-                            endRadius: geo.size.width * 0.62
-                        )
-                    )
-                    .frame(width: geo.size.width * 1.35, height: geo.size.width * 1.35)
-                    .position(x: geo.size.width * 1.02, y: geo.size.height * 0.7)
-            }
-        }
+        Palette.bg
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }
@@ -276,7 +244,7 @@ struct FilledButton: View {
                     .opacity(disabled ? 0.35 : 1)
             )
             .shadow(
-                color: disabled ? .clear : Color.adaptive(light: 0x1677FF, lightAlpha: 0.26, dark: 0x1677FF, darkAlpha: 0.4),
+                color: disabled ? .clear : Color.adaptive(light: 0x2559E9, lightAlpha: 0.26, dark: 0x2559E9, darkAlpha: 0.4),
                 radius: 18,
                 y: 8
             )
@@ -473,3 +441,4 @@ func durationText(_ seconds: Int) -> String {
     if h > 0 { return String(format: "%d:%02d:%02d", h, m, r) }
     return String(format: "%02d:%02d", m, r)
 }
+

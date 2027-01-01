@@ -9,6 +9,7 @@ import Foundation
 final class BroadcastSampleHandler: RPBroadcastSampleHandler {
 
     private let engine = WatchEngine()
+    private let recorder = ScreenRecorder()
     private let ciContext = CIContext(options: nil)
     private let processingQueue = DispatchQueue(label: "com.example.dingbo.broadcast.ocr", qos: .userInitiated)
     private let stateLock = NSLock()
@@ -58,6 +59,7 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
     }
 
     override func broadcastFinished() {
+        recorder.finish()
         observation?.invalidate()
         observation = nil
         stateLock.lock()
@@ -72,6 +74,8 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
     // MARK: - 宿主指令
 
     private func handleControl(_ name: String) {
+        if name == BusName.recordOff { recorder.configure(nil); return }
+        if let quality = BusName.parseRecordMode(name) { recorder.configure(quality); return }
         if name == BusName.commandStop {
             finish(message: "已停止盯播")
             return
@@ -106,6 +110,7 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
 
         observation?.invalidate()
         observation = nil
+        recorder.finish()
         DarwinBus.post(BusName.stopped)
 
         let error = NSError(
@@ -125,6 +130,8 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
     // MARK: - 屏幕帧处理
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
+        guard !isFinished() else { return }
+        recorder.consume(sampleBuffer, sampleBufferType)
         guard sampleBufferType == .video else { return }
 
         let now = CACurrentMediaTime()
@@ -191,6 +198,7 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         }) {
             lastEndedPostAt = Date()
             DarwinBus.post(engine.lastVerdict.kind == .strongEnded ? BusName.endedTop : BusName.endedFull)
+            recorder.finish()
             return
         }
 
@@ -220,3 +228,4 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         return ciContext.createCGImage(image, from: image.extent)
     }
 }
+

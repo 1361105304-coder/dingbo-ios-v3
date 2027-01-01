@@ -15,7 +15,7 @@ struct RoomInputCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "打开直播间", trailing: "粘贴分享文案即可")
+            SectionHeader(title: "直播间")
 
             VStack(alignment: .leading, spacing: 12) {
                 ZStack(alignment: .topLeading) {
@@ -25,11 +25,11 @@ struct RoomInputCard: View {
                         .scrollContentBackground(.hidden)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
-                        .frame(height: 76)
+                        .frame(height: 52)
                         .focused($focused)
 
                     if store.draft.isEmpty {
-                        Text("粘贴直播间链接或整段分享文案")
+                        Text("粘贴链接或分享文案")
                             .font(.system(size: 15))
                             .foregroundStyle(Palette.text3)
                             .padding(.top, 8)
@@ -98,16 +98,11 @@ struct RoomInputCard: View {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "exclamationmark.circle.fill")
                             .font(.system(size: 12.5, weight: .bold))
-                        Text("没识别到直播平台链接，试试只粘贴 v.douyin.com/… 这一段")
+                        Text("未识别到直播链接")
                             .font(.system(size: 12.5, weight: .medium))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(Palette.accent)
-                } else {
-                    Text("支持抖音、快手、小红书、淘宝、视频号、哔哩哔哩的直播间链接或分享文案")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Palette.text3)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .glassCard()
@@ -162,7 +157,7 @@ struct RoomInputCard: View {
 
     private func chipSubtitle(_ parsed: ParsedLink) -> String {
         if isOpened(parsed) {
-            return store.openedNickname(for: parsed) == nil ? "已识别 · 已打开过 · 点下方可再次打开" : "已识别 · 点下方按钮打开"
+            return store.openedNickname(for: parsed) == nil ? "已打开过" : "已识别"
         }
         return "已识别 · 打开后显示主播昵称"
     }
@@ -265,7 +260,7 @@ struct RecentRoomsCard: View {
                 Text("还没有盯过的直播间")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Palette.text2)
-                Text("打开过的直播链接会保存在这里，下次一键进入")
+                Text("打开直播间后自动保存")
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.text3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -424,3 +419,4 @@ struct AllRoomsSheet: View {
         }
     }
 }
+

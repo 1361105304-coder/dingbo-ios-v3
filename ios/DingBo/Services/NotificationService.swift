@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// 本地通知：后台提醒，并使用「系统来电铃声 / 内置铃声 / 自定义铃声」发声
+/// 本地通知：后台提醒，使用 iOS 系统默认来电铃声
 final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationService()
 
@@ -9,42 +9,25 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         super.init()
     }
 
-    func requestAuthorization() {
+    func requestAuthorization(completion: ((Bool) -> Void)? = nil) {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in completion?(granted) }
     }
 
-    /// ringtone 传 nil 表示静默通知
-    func post(id: String, title: String, body: String, ringtone: Ringtone?, timeSensitive: Bool = true) {
+    /// ring 为 false 时发送静默通知
+    func post(id: String, title: String, body: String, ring: Bool, timeSensitive: Bool = true) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        if let ringtone {
-            content.sound = sound(for: ringtone)
+        if ring {
+            content.sound = .defaultRingtone
         }
         if timeSensitive {
             content.interruptionLevel = .timeSensitive
         }
         let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
-    }
-
-    /// 通知声音：系统来电铃声（defaultRingtone）优先；内置 / 自定义铃声用对应音频
-    private func sound(for ringtone: Ringtone) -> UNNotificationSound {
-        switch ringtone {
-        case .ringtone:
-            return .defaultRingtone
-        case .classic:
-            return UNNotificationSound(named: UNNotificationSoundName("alarm_classic.wav"))
-        case .siren:
-            return UNNotificationSound(named: UNNotificationSoundName("alarm_siren.wav"))
-        case .custom:
-            if let name = RingtoneStore.notificationSoundName {
-                return .ringtoneSoundNamed(UNNotificationSoundName(name))
-            }
-            return .defaultRingtone
-        }
     }
 
     func cancel(id: String) {
@@ -57,6 +40,12 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .list, .sound])
+        // App 前台已由自己的全屏提醒或顶部状态条提示，不再让重复横幅遮挡它。
+        if notification.request.identifier == "dingbo.end" {
+            completionHandler([.sound])
+        } else {
+            completionHandler([.banner, .list, .sound])
+        }
     }
 }
+

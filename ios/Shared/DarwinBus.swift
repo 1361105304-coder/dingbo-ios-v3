@@ -34,6 +34,15 @@ enum BusName {
     // MARK: 宿主 → 扩展
 
     static let commandStop = domain + "cmd.stop"
+    static let recordOff = domain + "rec.off"
+    static let recordStarted = domain + "rec.started"
+    static let recordSaving = domain + "rec.saving"
+    static let recordSaved = domain + "rec.saved"
+    static let recordFailed = domain + "rec.failed"
+    static func recordMode(_ q: RecordingQuality) -> String { domain + "rec.mode." + q.rawValue }
+    static func parseRecordMode(_ name: String) -> RecordingQuality? {
+        RecordingQuality.allCases.first { recordMode($0) == name }
+    }
 
     static let countRange = 1...5
     static let secondsRange = 0...8
@@ -60,12 +69,12 @@ enum BusName {
         reviewTop, reviewFull, reviewCancel,
         endedTop, endedFull,
         paused, resumed, stopped,
-        configRequest,
+        configRequest, recordStarted, recordSaving, recordSaved, recordFailed,
     ]
 
     /// 扩展需要监听的全部通知名
     static let extensionObserved: [String] = {
-        var names = [commandStop]
+        var names = [commandStop, recordOff] + RecordingQuality.allCases.map { recordMode($0) }
         for n in countRange { names.append(configCount(n)) }
         for n in secondsRange { names.append(configSeconds(n)) }
         return names
@@ -142,3 +151,4 @@ private let darwinBusCallback: CFNotificationCallback = { _, observer, name, _, 
     let obs = Unmanaged<DarwinObservation>.fromOpaque(observer).takeUnretainedValue()
     obs.receive(name.rawValue as String)
 }
+

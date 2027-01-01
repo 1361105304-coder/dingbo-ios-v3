@@ -1,0 +1,38 @@
+workflows:
+  dingbo-ios-unsigned:
+    name: DingBo 3.1.2 unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+    scripts:
+      - name: Engine and recording resolution tests
+        script: |
+          set -e
+          cd ios
+          swiftc Shared/RecordingQuality.swift Shared/DetectionEngine.swift DingBo/Services/LinkParser.swift DingBo/Models/Models.swift Tests/main.swift -O -o /tmp/dingbo-check
+          /tmp/dingbo-check
+      - name: Generate Xcode project
+        script: |
+          set -e
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd ios
+          xcodegen generate --spec project.yml
+      - name: Build unsigned iOS app and recording extension
+        script: |
+          set -eo pipefail
+          cd ios
+          xcodebuild build -project DingBo.xcodeproj -scheme DingBo -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="" | tee build.log
+      - name: Package
+        script: |
+          set -e
+          cd ios
+          test -d build/Build/Products/Release-iphoneos/DingBo.app/PlugIns/DingBoBroadcast.appex
+          rm -rf out
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/DingBo.app out/Payload/
+          cd out
+          zip -qry ../DingBo-3.1.2-unsigned.ipa Payload
+    artifacts:
+      - ios/DingBo-3.1.2-unsigned.ipa
+      - ios/build.log

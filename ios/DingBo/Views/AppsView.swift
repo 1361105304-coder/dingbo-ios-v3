@@ -12,7 +12,6 @@ struct AppsView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 header
-                privacyTip
 
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(Platform.allCases) { platform in
@@ -20,7 +19,6 @@ struct AppsView: View {
                     }
                 }
 
-                bottomNote
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
@@ -33,7 +31,7 @@ struct AppsView: View {
             Text("本机应用")
                 .font(.system(size: 30, weight: .heavy))
                 .foregroundStyle(Palette.text)
-            Text("用手机里已登录的 App 看直播，进房后回盯播开启屏幕识别。")
+            Text("选择直播平台，进房后回到盯播。")
                 .font(.system(size: 13.5, weight: .medium))
                 .foregroundStyle(Palette.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -50,7 +48,7 @@ struct AppsView: View {
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Palette.success)
             }
-            Text("识别全程在本机完成，不保存、不上传任何画面，只读取屏幕上的文字。")
+            Text("识别在本机处理；开启录像后保存到相册。")
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(Palette.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -100,7 +98,7 @@ struct PlatformTile: View {
                         Circle()
                             .fill(installed ? Palette.success : Palette.text3.opacity(0.6))
                             .frame(width: 5, height: 5)
-                        Text(installed ? "已安装 · 点按打开" : "未安装 · 去商店")
+                        Text(installed ? "打开" : "安装")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(installed ? Palette.success : Palette.text3)
                             .lineLimit(1)
@@ -127,3 +125,4 @@ struct PlatformTile: View {
         .buttonStyle(PressScaleStyle())
     }
 }
+

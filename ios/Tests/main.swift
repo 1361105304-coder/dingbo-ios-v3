@@ -186,5 +186,25 @@ expect(LinkParser.parse("https://example.com/abc") == nil, "非直播平台链�
 expect(LinkParser.parse("随便一段没有链接的文字") == nil, "没有链接应返回 nil")
 expect(LinkParser.nickname(from: "【提前预约，锁定下场精彩直播~】") == nil, "带标点的活动文案不应被当作昵称")
 
+print("== 录像画质 ==")
+let hd = RecordingQuality.hd.dimensions(width: 1290, height: 2796)
+expect(hd.0 == 720 && hd.1 == 1560, "720p 竖屏短边限制")
+let fhd = RecordingQuality.fullHD.dimensions(width: 2796, height: 1290)
+expect(fhd.0 == 2340 && fhd.1 == 1080, "1080p 横屏短边限制")
+let smaller = RecordingQuality.fullHD.dimensions(width: 640, height: 1136)
+expect(smaller.0 == 640 && smaller.1 == 1136, "不放大低分辨率输入")
+let native = RecordingQuality.native.dimensions(width: 1290, height: 2796)
+expect(native.0 == 1290 && native.1 == 2796, "保留系统分辨率")
+print("== 系统铃声升级迁移 ==")
+do {
+    let old = Data(#"{"confirmCount":4,"ringEnabled":false,"ringtone":"classic","vibrateEnabled":false}"#.utf8)
+    let migrated = try JSONDecoder().decode(DetectionSettings.self, from: old)
+    expect(migrated.confirmCount == 4 && !migrated.ringEnabled && !migrated.vibrateEnabled, "旧铃声字段应忽略，保留其他设置")
+    let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(migrated)) as? [String: Any]
+    expect(json?["ringtone"] == nil, "不保存旧铃声选项")
+} catch {
+    expect(false, "旧铃声设置迁移失败")
+}
 print(failures == 0 ? "ALL PASSED (\(checks) checks)" : "FAILED: \(failures)/\(checks)")
 exit(failures == 0 ? 0 : 1)
+

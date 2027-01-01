@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import UIKit
 import Combine
+import Photos
 
 @MainActor
 final class AppStore: ObservableObject {
@@ -9,6 +10,28 @@ final class AppStore: ObservableObject {
     // MARK: - 界面状态
 
     @Published var tab: AppTab = .watch
+    @Published var recordingEnabled = false
+    @Published var recordingQuality: RecordingQuality = .hd
+    @Published private(set) var recordingStatus: String? = nil
+
+    func enableRecording(_ quality: RecordingQuality) async {
+        guard !monitoring, !awaitingBroadcast else { return }
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else {
+            recordingEnabled = false
+            showBanner("未授权相册写入，仍可仅盯播")
+            return
+        }
+        guard !monitoring, !awaitingBroadcast else { return }
+        recordingQuality = quality
+        recordingEnabled = true
+        recordingStatus = nil
+    }
+
+    private func pushRecordingConfig() {
+        DarwinBus.post(recordingEnabled ? BusName.recordMode(recordingQuality) : BusName.recordOff)
+    }
+
     @Published var settings: DetectionSettings {
         didSet {
             guard settings != oldValue else { return }
@@ -26,8 +49,6 @@ final class AppStore: ObservableObject {
         }
     }
 
-    /// 自定义铃声的文件名（保存在 App Support 里）
-    @Published private(set) var customRingtoneName: String?
 
     /// 最近一次粘贴 / 输入的分享文案
     @Published var draft: String = ""
@@ -52,6 +73,7 @@ final class AppStore: ObservableObject {
 
     /// 下播闹钟是否正在响
     @Published private(set) var isAlarming = false
+    @Published private(set) var alarmStartedAt: Date?
     @Published private(set) var logs: [LogEntry] = []
 
     /// 当前响的是不是「测试下播提醒」
@@ -80,6 +102,10 @@ final class AppStore: ObservableObject {
     private var keepAliveCancelTask: Task<Void, Never>?
     private var awaitingTask: Task<Void, Never>?
     private var alarmIsTest = false
+    private var systemRingTask: Task<Void, Never>?
+    private var callRequestedForAlarm = false
+    private var alarmNotificationTitle = ""
+    private var alarmNotificationBody = ""
     private var lastLoggedHits = 0
     private var loggedLive = false
 
@@ -89,22 +115,26 @@ final class AppStore: ObservableObject {
         let defaults = UserDefaults.standard
         // 先初始化没有默认值的属性，再读取其它数据
         themeMode = ThemeMode(rawValue: defaults.string(forKey: AppConfig.themeKey) ?? "") ?? .system
-        customRingtoneName = defaults.string(forKey: AppConfig.customRingtoneKey)
+        var loadedSettings = DetectionSettings()
         if let data = defaults.data(forKey: AppConfig.settingsKey),
            let saved = try? JSONDecoder().decode(DetectionSettings.self, from: data) {
-            settings = saved
-        } else {
-            settings = DetectionSettings()
+            loadedSettings = saved
         }
+        // 3.1.2 首次启动按本次要求启用全屏优先，其余设置保留。
+        if !defaults.bool(forKey: "dingbo.priorityAlarm.migrated.v312") {
+            loadedSettings.fullScreenAlarm = true
+            loadedSettings.callStyleAlert = true
+            if let data = try? JSONEncoder().encode(loadedSettings) {
+                defaults.set(data, forKey: AppConfig.settingsKey)
+                defaults.set(true, forKey: "dingbo.priorityAlarm.migrated.v312")
+            }
+        }
+        settings = loadedSettings
         if let data = defaults.data(forKey: AppConfig.roomsKey),
            let saved = try? JSONDecoder().decode([RoomLink].self, from: data) {
             rooms = saved
         }
         activeRoomID = rooms.first?.id
-        // 自定义铃声文件丢失时回退到内置来电铃声
-        if settings.ringtone == .custom && RingtoneStore.customURL == nil {
-            settings.ringtone = .ringtone
-        }
         startBus()
         wireCallAlarm()
     }
@@ -122,24 +152,30 @@ final class AppStore: ObservableObject {
                 self?.handleCallDeclined()
             }
         }
+        CallAlarm.shared.onPresented = { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.isAlarming, CallAlarm.shared.isRinging else { return }
+                // 系统优先：系统接受来电请求后才补充无声通知，方便返回盯播。
+                NotificationService.shared.post(id: "dingbo.end", title: self.alarmNotificationTitle,
+                                                body: self.alarmNotificationBody, ring: false)
+                self.addLog(.info, "系统来电已请求", "全屏或横幅由 iOS 决定")
+            }
+        }
         CallAlarm.shared.onFailed = { [weak self] in
             Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.addLog(.warning, "来电式提醒没弹出来", "系统不允许上报名下来电（勿扰 / 限制），已改用通知提醒")
+                guard let self, self.isAlarming else { return }
+                self.addLog(.warning, "来电式提醒未完成", "已切换至系统通知铃声")
+                self.beginNotificationRinging()
             }
         }
     }
 
-    /// 用户在系统来电界面点了「接听」：系统把 App 带到前台，继续用自定义全屏提醒
+    /// 系统来电接听后收起来电；若未返回盯播，用户可点通知进入自定义全屏提醒
     private func handleCallAnswered() {
         guard isAlarming else { return }
-        addLog(.info, "已接听提醒", "回到盯播，把滑块拖到最右即可停止响铃")
+        addLog(.info, "已响应系统提醒", "在盯播内向右滑动即可关闭")
         CallAlarm.shared.dismiss()
-        AlarmPlayer.shared.ensureRinging(
-            ringtone: settings.ringtone,
-            ring: settings.ringEnabled,
-            vibrate: settings.vibrateEnabled
-        )
+        beginNotificationRinging(delayFirst: true)
         applyIdleTimer()
     }
 
@@ -175,6 +211,19 @@ final class AppStore: ObservableObject {
         switch name {
         case BusName.configRequest:
             pushConfig()
+            pushRecordingConfig()
+
+        case BusName.recordStarted:
+            recordingStatus = "录像中"
+        case BusName.recordSaving:
+            recordingStatus = "正在保存"
+        case BusName.recordSaved:
+            recordingStatus = "已保存到相册"
+            showBanner("录像已保存到相册")
+        case BusName.recordFailed:
+            recordingStatus = "录像未保存"
+            showBanner("录像失败，盯播不受影响")
+            addLog(.warning, "录像失败", "请检查相册权限及剩余空间")
 
         case BusName.ready:
             awaitingBroadcast = false
@@ -197,6 +246,7 @@ final class AppStore: ObservableObject {
             AlarmPlayer.shared.startKeepAlive()
             applyIdleTimer()
             pushConfig()
+            pushRecordingConfig()
             addLog(.info, "屏幕识别已启动", "切回直播 App，保持画面可见")
 
         case BusName.resumed:
@@ -243,7 +293,7 @@ final class AppStore: ObservableObject {
                         id: "dingbo.live",
                         title: "直播画面正常",
                         body: "盯播已看到直播画面，直播结束时会立刻提醒你",
-                        ringtone: nil,
+                        ring: false,
                         timeSensitive: false
                     )
                 }
@@ -274,8 +324,8 @@ final class AppStore: ObservableObject {
             }
 
         case BusName.endedTop, BusName.endedFull:
-            // 扩展确认下播后会每 2 秒重发一次；已经在响铃就忽略重复的
-            guard !isAlarming else { return }
+            // 每轮只触发一次。关闭后忽略扩展在停止过程中送达的旧下播事件。
+            guard monitoring, phase != .ended, !isAlarming else { return }
             let zone = (name == BusName.endedTop) ? "top" : "full"
             lastZone = zone
             lastMatched = "直播已结束"
@@ -292,6 +342,8 @@ final class AppStore: ObservableObject {
             addLog(.warning, "屏幕识别已暂停", "在控制中心点继续录屏即可恢复")
 
         case BusName.stopped:
+            recordingEnabled = false
+            recordingQuality = .hd
             let wasMonitoring = monitoring
             awaitingBroadcast = false
             broadcastSlow = false
@@ -339,6 +391,7 @@ final class AppStore: ObservableObject {
     /// 点「我已进房，开始盯播」时调用：清空上一轮记录、启动保活并唤起系统广播弹窗
     func prepareForStart() {
         guard !monitoring else { return }
+        recordingStatus = recordingEnabled ? "等待录像" : nil
         scans = 0
         hits = 0
         need = settings.confirmCount
@@ -404,6 +457,10 @@ final class AppStore: ObservableObject {
 
     /// 主动停止盯播（通知扩展结束屏幕广播，并立即更新界面）
     func stopMonitoring() {
+        if isAlarming {
+            stopAlarm()
+            if !monitoring { return }
+        }
         let wasMonitoring = monitoring
         keepAliveCancelTask?.cancel()
         awaitingTask?.cancel()
@@ -418,6 +475,8 @@ final class AppStore: ObservableObject {
         loggedLive = false
         CallAlarm.shared.dismiss()
         DarwinBus.post(BusName.commandStop)
+        recordingEnabled = false
+        recordingQuality = .hd
         AlarmPlayer.shared.stopKeepAlive()
         applyIdleTimer()
         if wasMonitoring {
@@ -430,20 +489,19 @@ final class AppStore: ObservableObject {
     /// 测试下播提醒（不影响正在进行的盯播）
     func testAlarm() {
         guard !isAlarming else { return }
-        addLog(.review, "测试下播提醒", "按当前铃声循环响铃并振动，滑动停止后结束")
+        addLog(.review, "测试下播提醒", "使用系统来电铃声和振动，滑动停止后结束")
         triggerAlarm(test: true)
     }
 
     private func triggerAlarm(test: Bool) {
         guard !isAlarming else { return }
         alarmIsTest = test
+        alarmStartedAt = Date()
+        callRequestedForAlarm = false
         isAlarming = true
         NotificationService.shared.requestAuthorization()
-        AlarmPlayer.shared.startAlarm(
-            ringtone: settings.ringtone,
-            ring: settings.ringEnabled,
-            vibrate: settings.vibrateEnabled
-        )
+        NotificationService.shared.cancel(id: "dingbo.preview")
+        AlarmPlayer.shared.startAlarm(vibrate: settings.vibrateEnabled)
 
         let title = test ? "测试提醒：直播已结束" : "直播已结束"
         let body: String
@@ -454,21 +512,56 @@ final class AppStore: ObservableObject {
         } else {
             body = "主播已下播，点按打开盯播"
         }
-        NotificationService.shared.post(
-            id: "dingbo.end",
-            title: title,
-            body: body,
-            ringtone: settings.ringEnabled ? settings.ringtone : nil,
-            timeSensitive: true
-        )
+        alarmNotificationTitle = title
+        alarmNotificationBody = body
 
-        // 人在别的 App 里或锁屏时：普通通知只能出一条横幅，
-        // 这里再用系统来电样式（CallKit）全屏弹一次，接听即回到盯播
-        if !test, settings.callStyleAlert, UIApplication.shared.applicationState != .active {
-            CallAlarm.shared.reportIncoming(callerName: "直播已结束")
-            addLog(.info, "来电式全屏提醒", "已用系统来电样式弹出，接听进入盯播 / 拒绝停止提醒")
+        // 下播时仍在其他 App：优先请求系统来电，普通有声通知只在失败时响。
+        if UIApplication.shared.applicationState != .active, requestPriorityCallIfNeeded() {
+            // 已发起系统请求；由成功/失败回调决定后续显示。
+        } else {
+            beginNotificationRinging()
         }
         applyIdleTimer()
+    }
+
+    /// 每轮最多尝试一次系统来电；不强制系统显示全屏，不让普通铃声叠加。
+    @discardableResult
+    private func requestPriorityCallIfNeeded() -> Bool {
+        guard isAlarming, !alarmIsTest, settings.callStyleAlert, !callRequestedForAlarm else { return false }
+        callRequestedForAlarm = true
+        systemRingTask?.cancel()
+        systemRingTask = nil
+        NotificationService.shared.cancel(id: "dingbo.end")
+        let callerName = "盯播 · 直播已结束"
+        return CallAlarm.shared.reportIncoming(callerName: callerName, ring: settings.ringEnabled)
+    }
+
+    /// 如果提醒开始于盯播前台，之后用户切去其他 App，仍优先尝试系统来电。
+    func handleBackground() {
+        guard isAlarming else { return }
+        if !CallAlarm.shared.isRinging { _ = requestPriorityCallIfNeeded() }
+    }
+
+    /// 系统通知不会像 AVAudioPlayer 一样无限循环。宿主仍运行时每 30 秒请求一次
+    /// 系统铃声提醒，仅使用同一通知 ID，停止后立即取消任务和通知。
+    private func beginNotificationRinging(delayFirst: Bool = false) {
+        guard isAlarming, systemRingTask == nil else { return }
+        let title = alarmNotificationTitle
+        let body = alarmNotificationBody
+        if !settings.ringEnabled {
+            NotificationService.shared.post(id: "dingbo.end", title: title, body: body, ring: false)
+        }
+        systemRingTask = Task { @MainActor [weak self] in
+            if delayFirst { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+            while !Task.isCancelled {
+                guard let self, self.isAlarming else { return }
+                // 来电期间只允许 CallKit 发声，避免系统铃声叠加。
+                if self.settings.ringEnabled && !CallAlarm.shared.isRinging {
+                    NotificationService.shared.post(id: "dingbo.end", title: title, body: body, ring: true)
+                }
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+            }
+        }
     }
 
     /// 停止响铃；真实的盯播提醒停止后会自动结束本轮盯播
@@ -477,7 +570,11 @@ final class AppStore: ObservableObject {
         CallAlarm.shared.dismiss()
         let wasTest = alarmIsTest
         isAlarming = false
+        alarmStartedAt = nil
         alarmIsTest = false
+        callRequestedForAlarm = false
+        systemRingTask?.cancel()
+        systemRingTask = nil
         AlarmPlayer.shared.stopAlarm()
         NotificationService.shared.cancel(id: "dingbo.end")
         if wasTest {
@@ -490,14 +587,19 @@ final class AppStore: ObservableObject {
         }
     }
 
-    /// 试听当前铃声（约 4 秒）
+    /// 试听一次系统来电铃声（由 iOS 决定实际播放时长）。
     func previewRingtone() {
         guard !isAlarming else { return }
-        AlarmPlayer.shared.preview(
-            ringtone: settings.ringtone,
-            ring: true,
-            vibrate: settings.vibrateEnabled
-        )
+        NotificationService.shared.requestAuthorization { [weak self] granted in
+            Task { @MainActor [weak self] in
+                guard let self, !self.isAlarming else { return }
+                guard granted else {
+                    self.showBanner("请在 iPhone 设置中允许盯播通知和声音")
+                    return
+                }
+                NotificationService.shared.post(id: "dingbo.preview", title: "盯播铃声试听", body: "Apple 系统来电铃声", ring: true, timeSensitive: false)
+            }
+        }
     }
 
     // MARK: - 直播间链接
@@ -635,29 +737,6 @@ final class AppStore: ObservableObject {
         }
     }
 
-    // MARK: - 自定义铃声
-
-    /// 从「文件」里选的音频：复制到 App Support 并设为当前铃声
-    func importCustomRingtone(from url: URL) {
-        do {
-            let name = try RingtoneStore.save(from: url)
-            customRingtoneName = name
-            settings.ringtone = .custom
-            showBanner("已设为自定义铃声：\(name)")
-        } catch {
-            showBanner("无法使用这个音频：\(error.localizedDescription)")
-        }
-    }
-
-    func clearCustomRingtone() {
-        RingtoneStore.clear()
-        customRingtoneName = nil
-        if settings.ringtone == .custom {
-            settings.ringtone = .ringtone
-        }
-        showBanner("已清除自定义铃声")
-    }
-
     private func openURL(_ string: String) {
         guard let url = URL(string: string) else { return }
         UIApplication.shared.open(url)
@@ -668,16 +747,12 @@ final class AppStore: ObservableObject {
     func handleForeground() {
         installRevision += 1
         if CallAlarm.shared.isRinging {
-            // 用户自己切回 App / 点了通知：系统来电界面收起，交给自定义全屏页
+            // 回到前台时先收起系统来电界面，再由通知接续提示。
             CallAlarm.shared.dismiss()
+            if isAlarming { beginNotificationRinging(delayFirst: true) }
         }
-        if isAlarming {
-            AlarmPlayer.shared.ensureRinging(
-                ringtone: settings.ringtone,
-                ring: settings.ringEnabled,
-                vibrate: settings.vibrateEnabled
-            )
-        }
+        if monitoring { AlarmPlayer.shared.startKeepAlive() }
+        if isAlarming { beginNotificationRinging() }
         applyIdleTimer()
     }
 
@@ -720,3 +795,4 @@ final class AppStore: ObservableObject {
         showBanner("已恢复默认设置")
     }
 }
+

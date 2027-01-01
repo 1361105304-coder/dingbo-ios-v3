@@ -1,9 +1,7 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
-    @State private var showRingtoneImporter = false
     @State private var showDiagnostics = false
 
     var body: some View {
@@ -19,20 +17,6 @@ struct SettingsView: View {
             .padding(.horizontal, 18)
             .padding(.top, 8)
             .padding(.bottom, 120)
-        }
-        .fileImporter(
-            isPresented: $showRingtoneImporter,
-            allowedContentTypes: [.audio],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                if let url = urls.first {
-                    store.importCustomRingtone(from: url)
-                }
-            case .failure:
-                store.showBanner("选择文件失败，请重试")
-            }
         }
         .alert("屏幕识别诊断", isPresented: $showDiagnostics) {
             Button("好", role: .cancel) {}
@@ -67,9 +51,7 @@ struct SettingsView: View {
             Text("设置")
                 .font(.system(size: 30, weight: .heavy))
                 .foregroundStyle(Palette.text)
-            Text("让提醒更合你的习惯。")
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(Palette.text2)
+            
         }
     }
 
@@ -77,17 +59,14 @@ struct SettingsView: View {
 
     private var appearanceSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "外观", trailing: "默认跟随系统")
+            SectionHeader(title: "外观")
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     ForEach(ThemeMode.allCases) { mode in
                         modeButton(mode)
                     }
                 }
-                Text("跟随系统时，手机切换深色 / 浅色后 App 会自动跟着变；也可以在这里固定用一版。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.text3)
-                    .fixedSize(horizontal: false, vertical: true)
+
             }
             .glassCard(padding: 14)
         }
@@ -129,8 +108,8 @@ struct SettingsView: View {
             SectionHeader(title: "下播提醒")
             VStack(spacing: 0) {
                 ToggleRow(
-                    title: "循环响铃",
-                    subtitle: "静音键打开也会响，音量为媒体音量",
+                    title: "系统响铃",
+                    subtitle: "跟随 iPhone 铃声音量",
                     isOn: $store.settings.ringEnabled
                 )
                 divider
@@ -138,36 +117,30 @@ struct SettingsView: View {
                 divider
                 ToggleRow(
                     title: "振动",
-                    subtitle: "响铃时每秒振动一次，直到停止",
+                    
                     isOn: $store.settings.vibrateEnabled
                 )
                 divider
                 ToggleRow(
-                    title: "全屏闹钟",
-                    subtitle: "响铃时 App 在前台会弹出全屏提醒",
-                    isOn: $store.settings.fullScreenAlarm
+                    title: "全屏优先提醒",
+                    subtitle: "后台请求系统来电 · 前台滑动关闭",
+                    isOn: Binding(
+                        get: { store.settings.fullScreenAlarm && store.settings.callStyleAlert },
+                        set: { enabled in
+                            var settings = store.settings
+                            settings.fullScreenAlarm = enabled
+                            settings.callStyleAlert = enabled
+                            store.settings = settings
+                        }
+                    )
                 )
-                divider
-                ToggleRow(
-                    title: "来电式全屏提醒",
-                    subtitle: "你在别的 App 或锁屏时，以系统来电样式全屏弹出（接听进盯播 / 拒绝停止）；响铃仍用上面选的铃声",
-                    isOn: $store.settings.callStyleAlert
-                )
+                Text("iPhone 设置 → App → 电话 → 来电 → 全屏")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Palette.text3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 8)
             }
             .glassCard(padding: 16)
-        }
-    }
-
-    private var ringtoneSubtitle: String {
-        switch store.settings.ringtone {
-        case .ringtone: return Ringtone.ringtone.subtitle
-        case .classic: return Ringtone.classic.subtitle
-        case .siren: return Ringtone.siren.subtitle
-        case .custom:
-            if let name = store.customRingtoneName, !name.isEmpty {
-                return "自定义：\(name)"
-            }
-            return Ringtone.custom.subtitle
         }
     }
 
@@ -177,71 +150,27 @@ struct SettingsView: View {
                 Text("提醒铃声")
                     .font(.system(size: 15.5, weight: .semibold))
                     .foregroundStyle(Palette.text)
-                Text(ringtoneSubtitle)
+                Text("Apple 系统来电铃声")
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.text3)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 6)
-
             Button {
                 store.previewRingtone()
             } label: {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 11, weight: .heavy))
-                    .foregroundStyle(Palette.accent)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(Palette.accent.opacity(0.12)))
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 11, weight: .heavy))
+                    Text("试听")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(Palette.accent)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Palette.accent.opacity(0.12)))
             }
             .buttonStyle(PressScaleStyle())
-
-            Menu {
-                ForEach([Ringtone.ringtone, .classic, .siren]) { tone in
-                    Button {
-                        store.settings.ringtone = tone
-                    } label: {
-                        if store.settings.ringtone == tone {
-                            Label(tone.title, systemImage: "checkmark")
-                        } else {
-                            Text(tone.title)
-                        }
-                    }
-                }
-                Divider()
-                Button {
-                    showRingtoneImporter = true
-                } label: {
-                    Label(store.customRingtoneName == nil ? "从文件选择自定义铃声…" : "更换自定义铃声…", systemImage: "folder")
-                }
-                if let name = store.customRingtoneName, !name.isEmpty {
-                    Button {
-                        store.settings.ringtone = .custom
-                    } label: {
-                        if store.settings.ringtone == .custom {
-                            Label("使用自定义：\(name)", systemImage: "checkmark")
-                        } else {
-                            Label("使用自定义：\(name)", systemImage: "music.note")
-                        }
-                    }
-                    Button(role: .destructive) {
-                        store.clearCustomRingtone()
-                    } label: {
-                        Label("清除自定义铃声", systemImage: "trash")
-                    }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text(store.settings.ringtone.title)
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Palette.accent)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Palette.text3)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(Capsule().fill(Palette.accent.opacity(0.10)))
-            }
+            .accessibilityLabel("试听系统来电铃声")
         }
         .padding(.vertical, 11)
     }
@@ -254,7 +183,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 StepperRow(
                     title: "确认次数",
-                    subtitle: "「直播已结束」横幅连续命中几次才提醒",
+                    subtitle: "连续命中",
                     valueText: "\(store.settings.confirmCount) 次",
                     canDecrease: store.settings.confirmCount > 1,
                     canIncrease: store.settings.confirmCount < 5,
@@ -264,7 +193,7 @@ struct SettingsView: View {
                 divider
                 StepperRow(
                     title: "确认时长",
-                    subtitle: "首次命中后至少持续多少秒",
+                    subtitle: "持续命中",
                     valueText: "\(store.settings.confirmSeconds) 秒",
                     canDecrease: store.settings.confirmSeconds > 0,
                     canIncrease: store.settings.confirmSeconds < 8,
@@ -274,23 +203,19 @@ struct SettingsView: View {
                 divider
                 ToggleRow(
                     title: "开播确认提醒",
-                    subtitle: "第一次读到直播画面时提示一次，不响铃",
+                    
                     isOn: $store.settings.notifyLive
                 )
                 divider
                 ToggleRow(
                     title: "保持屏幕常亮",
-                    subtitle: "盯播期间不自动锁屏；锁屏会中断识别",
+                    subtitle: "避免锁屏中断",
                     isOn: $store.settings.keepScreenOn
                 )
             }
             .glassCard(padding: 16)
 
-            Text("核心只认「直播已结束」这些字样：屏幕顶部的大字横幅最优先，其他位置出现时按整屏兜底多复核 1 次、多等 1.5 秒，避免把评论里的「直播结束了吗」误判成下播。修改在下一次开始盯播时生效。")
-                .font(.system(size: 12))
-                .foregroundStyle(Palette.text3)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 6)
+
         }
     }
 
@@ -300,6 +225,8 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "工具")
             VStack(spacing: 0) {
+                toolRow(icon: "book", title: "使用说明", detail: nil, tint: Palette.text2) { store.showUsage = true }
+                divider
                 toolRow(icon: "viewfinder", title: "识别自检", detail: nil, tint: Palette.accent) {
                     store.showSelfTest = true
                 }
@@ -382,7 +309,7 @@ struct SettingsView: View {
                 }
                 Spacer()
             }
-            Text("直播结束，叫醒你。\n所有识别都在本机完成：不联网、不保存截图、不上传画面。")
+            Text("本机识别。录像仅在主动开启后保存至相册。")
                 .font(.system(size: 12.5))
                 .foregroundStyle(Palette.text2)
                 .lineSpacing(3)
@@ -391,3 +318,4 @@ struct SettingsView: View {
         .glassCard(padding: 16)
     }
 }
+
