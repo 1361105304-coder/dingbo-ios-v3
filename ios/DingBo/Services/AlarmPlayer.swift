@@ -131,6 +131,8 @@ final class AlarmPlayer: ObservableObject {
     private var vibrateTimer: Timer?
     private var repeatToneTimer: Timer?
     private var testTask: Task<Void, Never>?
+    private var audioWatchdog: Timer?
+    private var alarmRing = false
 
     private init() {}
 
@@ -169,6 +171,7 @@ final class AlarmPlayer: ObservableObject {
         guard ring || vibrate else { return }
         isAlarming = true
         currentRingtone = ringtone
+        alarmRing = ring
 
         do {
             let session = AVAudioSession.sharedInstance()
@@ -180,6 +183,7 @@ final class AlarmPlayer: ObservableObject {
 
         if ring {
             startTone(ringtone)
+            startAudioWatchdog()
         }
 
         if vibrate {
@@ -188,6 +192,43 @@ final class AlarmPlayer: ObservableObject {
                 AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
             }
         }
+    }
+
+    // MARK: - 音频自愈
+
+    /// 系统来电（CallKit）/ 真正的电话 / Siri 都可能打断 App 的播放。
+    /// 每 1.2 秒检查一次：发现铃声被掐了就换 mixWithOthers 重新起播，直到用户停止。
+    private func startAudioWatchdog() {
+        audioWatchdog?.invalidate()
+        let timer = Timer(timeInterval: 1.2, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.healAudioIfNeeded()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        audioWatchdog = timer
+    }
+
+    private func healAudioIfNeeded() {
+        guard isAlarming, alarmRing, repeatToneTimer == nil else { return }
+        if let player = alarmPlayer, player.isPlaying { return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+        } catch {
+            // 继续用原来的会话尝试
+        }
+        if let ringtone = currentRingtone {
+            startTone(ringtone)
+        }
+    }
+
+    /// 接听来电 / 回到前台后确保还在响（系统来电接听时音频会话会被切走）
+    func ensureRinging(ringtone: Ringtone, ring: Bool, vibrate: Bool) {
+        guard isAlarming else { return }
+        stopAlarm(reactivate: false)
+        startAlarm(ringtone: ringtone, ring: ring, vibrate: vibrate)
     }
 
     private func startTone(_ ringtone: Ringtone) {
@@ -228,6 +269,9 @@ final class AlarmPlayer: ObservableObject {
         repeatToneTimer = nil
         vibrateTimer?.invalidate()
         vibrateTimer = nil
+        audioWatchdog?.invalidate()
+        audioWatchdog = nil
+        alarmRing = false
         testTask?.cancel()
         testTask = nil
         isAlarming = false

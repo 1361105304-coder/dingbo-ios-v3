@@ -144,8 +144,14 @@ struct SettingsView: View {
                 divider
                 ToggleRow(
                     title: "全屏闹钟",
-                    subtitle: "响铃时 App 在前台会弹出全屏提醒；在直播 App 里则响铃 + 通知",
+                    subtitle: "响铃时 App 在前台会弹出全屏提醒",
                     isOn: $store.settings.fullScreenAlarm
+                )
+                divider
+                ToggleRow(
+                    title: "来电式全屏提醒",
+                    subtitle: "你在别的 App 或锁屏时，以系统来电样式全屏弹出（接听进盯播 / 拒绝停止）；响铃仍用上面选的铃声",
+                    isOn: $store.settings.callStyleAlert
                 )
             }
             .glassCard(padding: 16)

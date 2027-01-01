@@ -1,4 +1,4 @@
-name: Build DingBo 3.0.2 unsigned IPA
+name: Build DingBo 3.0.3 unsigned IPA
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build DingBo 3.0.2 (unsigned)
+    name: Build DingBo 3.0.3 (unsigned)
     runs-on: macos-15
     timeout-minutes: 45
     defaults:
@@ -85,15 +85,15 @@ jobs:
           rm -rf out
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/DingBo.app
-          (cd out && zip -qry ../DingBo-3.0.2-unsigned.ipa Payload)
-          ls -lh DingBo-3.0.2-unsigned.ipa
-          unzip -l DingBo-3.0.2-unsigned.ipa | head -30
+          (cd out && zip -qry ../DingBo-3.0.3-unsigned.ipa Payload)
+          ls -lh DingBo-3.0.3-unsigned.ipa
+          unzip -l DingBo-3.0.3-unsigned.ipa | head -30
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DingBo-3.0.2-unsigned-ipa
-          path: ios/DingBo-3.0.2-unsigned.ipa
+          name: DingBo-3.0.3-unsigned-ipa
+          path: ios/DingBo-3.0.3-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
 

@@ -106,6 +106,48 @@ final class AppStore: ObservableObject {
             settings.ringtone = .ringtone
         }
         startBus()
+        wireCallAlarm()
+    }
+
+    // MARK: - 来电式全屏提醒（CallKit）
+
+    private func wireCallAlarm() {
+        CallAlarm.shared.onAnswer = { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.handleCallAnswered()
+            }
+        }
+        CallAlarm.shared.onDecline = { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.handleCallDeclined()
+            }
+        }
+        CallAlarm.shared.onFailed = { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.addLog(.warning, "来电式提醒没弹出来", "系统不允许上报名下来电（勿扰 / 限制），已改用通知提醒")
+            }
+        }
+    }
+
+    /// 用户在系统来电界面点了「接听」：系统把 App 带到前台，继续用自定义全屏提醒
+    private func handleCallAnswered() {
+        guard isAlarming else { return }
+        addLog(.info, "已接听提醒", "回到盯播，把滑块拖到最右即可停止响铃")
+        CallAlarm.shared.dismiss()
+        AlarmPlayer.shared.ensureRinging(
+            ringtone: settings.ringtone,
+            ring: settings.ringEnabled,
+            vibrate: settings.vibrateEnabled
+        )
+        applyIdleTimer()
+    }
+
+    /// 用户在系统来电界面点了「拒绝」：视为已处理，停止本轮提醒
+    private func handleCallDeclined() {
+        guard isAlarming else { return }
+        addLog(.info, "已拒绝来电提醒", "不再响铃")
+        stopAlarm()
     }
 
     // MARK: - 与广播扩展通信
@@ -374,6 +416,7 @@ final class AppStore: ObservableObject {
         watchStartedAt = nil
         lastLoggedHits = 0
         loggedLive = false
+        CallAlarm.shared.dismiss()
         DarwinBus.post(BusName.commandStop)
         AlarmPlayer.shared.stopKeepAlive()
         applyIdleTimer()
@@ -418,12 +461,20 @@ final class AppStore: ObservableObject {
             ringtone: settings.ringEnabled ? settings.ringtone : nil,
             timeSensitive: true
         )
+
+        // 人在别的 App 里或锁屏时：普通通知只能出一条横幅，
+        // 这里再用系统来电样式（CallKit）全屏弹一次，接听即回到盯播
+        if !test, settings.callStyleAlert, UIApplication.shared.applicationState != .active {
+            CallAlarm.shared.reportIncoming(callerName: "直播已结束")
+            addLog(.info, "来电式全屏提醒", "已用系统来电样式弹出，接听进入盯播 / 拒绝停止提醒")
+        }
         applyIdleTimer()
     }
 
     /// 停止响铃；真实的盯播提醒停止后会自动结束本轮盯播
     func stopAlarm() {
         guard isAlarming else { return }
+        CallAlarm.shared.dismiss()
         let wasTest = alarmIsTest
         isAlarming = false
         alarmIsTest = false
@@ -616,6 +667,17 @@ final class AppStore: ObservableObject {
 
     func handleForeground() {
         installRevision += 1
+        if CallAlarm.shared.isRinging {
+            // 用户自己切回 App / 点了通知：系统来电界面收起，交给自定义全屏页
+            CallAlarm.shared.dismiss()
+        }
+        if isAlarming {
+            AlarmPlayer.shared.ensureRinging(
+                ringtone: settings.ringtone,
+                ring: settings.ringEnabled,
+                vibrate: settings.vibrateEnabled
+            )
+        }
         applyIdleTimer()
     }
 

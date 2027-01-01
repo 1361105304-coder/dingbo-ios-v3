@@ -76,7 +76,24 @@ struct DetectionSettings: Codable, Equatable {
     var ringtone: Ringtone = .ringtone   // 铃声
     var vibrateEnabled: Bool = true      // 振动
     var fullScreenAlarm: Bool = true     // 前台时全屏提醒
+    var callStyleAlert: Bool = true      // 在别的 App / 锁屏时：来电式全屏提醒（CallKit）
     var keepScreenOn: Bool = true        // 盯播期间保持亮屏
+
+    init() {}
+
+    /// 逐项 decodeIfPresent：以后新增设置项时，老版本存下来的设置不会整份丢失
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        confirmCount = try c.decodeIfPresent(Int.self, forKey: .confirmCount) ?? 2
+        confirmSeconds = try c.decodeIfPresent(Int.self, forKey: .confirmSeconds) ?? 2
+        notifyLive = try c.decodeIfPresent(Bool.self, forKey: .notifyLive) ?? true
+        ringEnabled = try c.decodeIfPresent(Bool.self, forKey: .ringEnabled) ?? true
+        ringtone = try c.decodeIfPresent(Ringtone.self, forKey: .ringtone) ?? .ringtone
+        vibrateEnabled = try c.decodeIfPresent(Bool.self, forKey: .vibrateEnabled) ?? true
+        fullScreenAlarm = try c.decodeIfPresent(Bool.self, forKey: .fullScreenAlarm) ?? true
+        callStyleAlert = try c.decodeIfPresent(Bool.self, forKey: .callStyleAlert) ?? true
+        keepScreenOn = try c.decodeIfPresent(Bool.self, forKey: .keepScreenOn) ?? true
+    }
 }
 
 struct LogEntry: Identifiable, Equatable {
@@ -107,8 +124,8 @@ struct LogEntry: Identifiable, Equatable {
 
 enum AppConfig {
     static let broadcastExtensionID = "com.example.dingbo.broadcast"
-    static let version = "3.0.2"
-    static let build = "5"
+    static let version = "3.0.3"
+    static let build = "6"
     static let settingsKey = "dingbo.settings.v4"
     static let roomsKey = "dingbo.rooms.v3"
     static let themeKey = "dingbo.themeMode.v3"
