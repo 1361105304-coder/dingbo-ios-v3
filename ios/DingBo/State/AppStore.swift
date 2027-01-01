@@ -341,6 +341,12 @@ final class AppStore: ObservableObject {
 
     // MARK: - 直播间链接
 
+    /// 界面展示用的阶段：不在盯播时一律为 idle
+    var watchPhase: WatchPhase {
+        guard monitoring else { return .idle }
+        return phase == .idle ? .armed : phase
+    }
+
     var parsedDraft: ParsedLink? {
         LinkParser.parse(draft)
     }
