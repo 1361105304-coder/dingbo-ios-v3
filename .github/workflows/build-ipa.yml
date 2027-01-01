@@ -1,0 +1,107 @@
+name: Build DingBo 3.0 unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ipa.yml"
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build DingBo 3.0 (unsigned)
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          X=$(ls -d /Applications/Xcode*26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          sw_vers
+
+      - name: Engine self-check (pure Swift, no simulator needed)
+        run: |
+          set -o pipefail
+          swiftc Shared/DetectionEngine.swift Tests/main.swift -O -o /tmp/engine-check
+          /tmp/engine-check
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate --spec project.yml
+          xcodebuild -list -project DingBo.xcodeproj
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project DingBo.xcodeproj \
+            -scheme DingBo \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            | tee build.log
+
+      - name: Show compile errors
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            grep -nE "error:|fatal error:|BUILD FAILED|The following build commands failed" build.log | head -120 || true
+          else
+            echo "build.log 不存在：失败发生在编译之前（检查上方步骤）"
+          fi
+
+      - name: Package unsigned IPA
+        run: |
+          APP="build/Build/Products/Release-iphoneos/DingBo.app"
+          if [ ! -d "$APP" ]; then
+            echo "找不到 $APP，实际产物："
+            ls -R build/Build/Products 2>/dev/null | head -40 || true
+            exit 1
+          fi
+          ls -la "$APP"
+          ls -la "$APP/PlugIns" || true
+          rm -rf out
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/DingBo.app
+          (cd out && zip -qry ../DingBo-3.0.0-unsigned.ipa Payload)
+          ls -lh DingBo-3.0.0-unsigned.ipa
+          unzip -l DingBo-3.0.0-unsigned.ipa | head -30
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DingBo-3.0.0-unsigned-ipa
+          path: ios/DingBo-3.0.0-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ios/build.log
+          if-no-files-found: ignore
+          retention-days: 3

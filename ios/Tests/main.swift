@@ -1,0 +1,144 @@
+import Foundation
+import CoreGraphics
+
+// 纯 Swift 自检：在 macOS / Linux 上直接编译 Shared/DetectionEngine.swift + 本文件运行。
+// 用法：swiftc Shared/DetectionEngine.swift Tests/main.swift -o /tmp/engine-check && /tmp/engine-check
+
+var failures = 0
+var checks = 0
+
+func expect(_ condition: Bool, _ message: String) {
+    checks += 1
+    if !condition {
+        failures += 1
+        print("  FAIL: \(message)")
+    }
+}
+
+func line(_ text: String, midY: CGFloat, height: CGFloat = 0.03, x: CGFloat = 0.2, width: CGFloat = 0.6) -> OCRLine {
+    OCRLine(text: text, box: CGRect(x: x, y: midY - height / 2, width: width, height: height))
+}
+
+print("== 规则层 ==")
+
+// 1. 抖音下播页：顶部大字横幅 + 1人看过 + 多人想看 → 强信号（即使有「人想看」「人看过」）
+let douyinEnded: [OCRLine] = [
+    line("13:53", midY: 0.975, height: 0.012, x: 0.08, width: 0.12),
+    line("直播已结束", midY: 0.93, height: 0.035, x: 0.36, width: 0.28),
+    line("Bas Studio & 商艺社", midY: 0.83, height: 0.022, x: 0.2, width: 0.45),
+    line("1人看过", midY: 0.80, height: 0.016, x: 0.2, width: 0.16),
+    line("提前预约，锁定下场精彩直播~", midY: 0.67, height: 0.018, x: 0.08, width: 0.6),
+    line("多人想看", midY: 0.59, height: 0.018, x: 0.08, width: 0.2),
+]
+var v = DetectionRules.classify(lines: douyinEnded)
+expect(v.kind == .strongEnded, "抖音顶部横幅应为强信号，实际 \(v.kind.rawValue)")
+expect(v.zone == "top", "抖音横幅区域应为 top")
+expect(v.matched?.contains("直播已结束") == true, "命中文案应包含 直播已结束")
+
+// 2. 评论里的疑问句不算下播
+let commentOnly: [OCRLine] = [
+    line("直播结束了吗", midY: 0.3, height: 0.02),
+    line("1.2万人看过", midY: 0.6, height: 0.016),
+]
+v = DetectionRules.classify(lines: commentOnly)
+expect(v.kind == .live, "评论区的「直播结束了吗」不应误判，实际 \(v.kind.rawValue)")
+
+// 3. 顶部但字很小 → 不算强信号，降为普通信号
+let smallTop = [line("直播已结束", midY: 0.95, height: 0.01, x: 0.4, width: 0.15)]
+v = DetectionRules.classify(lines: smallTop)
+expect(v.kind == .ended && v.zone == "full", "顶部小字应为普通信号，实际 \(v.kind.rawValue)/\(v.zone ?? "-")")
+
+// 4. 画面中部的「直播已结束」→ 普通信号
+let centerEnded = [line("直播已结束", midY: 0.5, height: 0.04, x: 0.3, width: 0.4)]
+v = DetectionRules.classify(lines: centerEnded)
+expect(v.kind == .ended && v.zone == "full", "画面中部结束提示应为普通信号")
+
+// 5. OCR 把一句话拆成两行 → 拼接后仍能识别
+let splitEnded = [
+    line("直播已结", midY: 0.5, height: 0.035),
+    line("束了", midY: 0.45, height: 0.035, x: 0.2, width: 0.1),
+]
+v = DetectionRules.classify(lines: splitEnded)
+expect(v.kind == .ended, "跨行拆分应能识别，实际 \(v.kind.rawValue)")
+
+// 6. 各类信号
+expect(DetectionRules.classify(lines: [line("3.2万人看过", midY: 0.3, height: 0.016)]).kind == .live, "3.2万人看过 → live")
+expect(DetectionRules.classify(lines: [line("485人想看", midY: 0.3, height: 0.016)]).kind == .notLive, "485人想看 → notLive")
+expect(DetectionRules.classify(lines: [line("主播已下播", midY: 0.5, height: 0.04)]).kind == .ended, "主播已下播 → ended")
+expect(DetectionRules.classify(lines: [line("本场直播已结束，感谢观看", midY: 0.9, height: 0.03)]).kind == .strongEnded, "本场直播已结束，感谢观看 → strongEnded")
+expect(DetectionRules.classify(lines: [line("今天天气不错", midY: 0.5, height: 0.02)]).kind == .unclear, "无关文字 → unclear")
+
+print("== 状态机 ==")
+
+let t0 = Date(timeIntervalSince1970: 1_000)
+
+// 7. 强信号：默认 2 次 + 2 秒
+let engine = WatchEngine(config: EngineConfig(confirmCount: 2, confirmSeconds: 2))
+engine.arm(at: t0)
+var events = engine.process(lines: douyinEnded, at: t0)
+expect(events.contains(.reviewing(hits: 1, need: 2, strong: true)), "首次命中应进入复核 1/2")
+expect(engine.phase == .reviewing, "首次命中后 phase 应为 reviewing")
+events = engine.process(lines: douyinEnded, at: t0.addingTimeInterval(1.0))
+expect(!events.contains(.endedConfirmed(strong: true)), "未满确认时长不应确认")
+events = engine.process(lines: douyinEnded, at: t0.addingTimeInterval(2.1))
+expect(events.contains(.endedConfirmed(strong: true)), "2 次 + 2 秒后应确认下播")
+expect(engine.phase == .ended, "确认后 phase 应为 ended")
+expect(engine.statusLabel == "已下播", "状态文案应为 已下播")
+
+// 8. 已下播后不再重复触发
+events = engine.process(lines: douyinEnded, at: t0.addingTimeInterval(3.0))
+expect(events.isEmpty, "ended 状态不应再次触发事件")
+
+// 9. 进房时主播已下播（从未见过直播中）→ 仍然触发（修复旧版永不提醒的问题）
+let engine2 = WatchEngine(config: EngineConfig(confirmCount: 2, confirmSeconds: 2))
+engine2.arm(at: t0)
+_ = engine2.process(lines: douyinEnded, at: t0)
+events = engine2.process(lines: douyinEnded, at: t0.addingTimeInterval(2.5))
+expect(events.contains(.endedConfirmed(strong: true)), "未见过直播中也要能在结束页触发")
+
+// 10. 普通信号更严格：3 次 + 3.5 秒
+let engine3 = WatchEngine(config: EngineConfig(confirmCount: 2, confirmSeconds: 2))
+engine3.arm(at: t0)
+events = engine3.process(lines: centerEnded, at: t0)
+expect(events.contains(.reviewing(hits: 1, need: 3, strong: false)), "普通信号首次复核应为 1/3")
+_ = engine3.process(lines: centerEnded, at: t0.addingTimeInterval(1.5))
+events = engine3.process(lines: centerEnded, at: t0.addingTimeInterval(3.0))
+expect(!events.contains(.endedConfirmed(strong: false)), "普通信号 3 秒内不应确认")
+events = engine3.process(lines: centerEnded, at: t0.addingTimeInterval(3.6))
+expect(events.contains(.endedConfirmed(strong: false)), "普通信号 3 次 + 3.5 秒后应确认")
+
+// 11. 复核途中出现「N 人想看」→ 撤销复核
+let engine4 = WatchEngine(config: EngineConfig(confirmCount: 2, confirmSeconds: 2))
+engine4.arm(at: t0)
+_ = engine4.process(lines: centerEnded, at: t0)
+_ = engine4.process(lines: [line("12人想看", midY: 0.5, height: 0.016)], at: t0.addingTimeInterval(1))
+expect(engine4.pendingHits == 0 && engine4.phase == .armed, "人想看应撤销复核")
+_ = engine4.process(lines: centerEnded, at: t0.addingTimeInterval(2))
+events = engine4.process(lines: centerEnded, at: t0.addingTimeInterval(3))
+expect(!events.contains(.endedConfirmed(strong: false)), "撤销后计数应重新计算")
+
+// 12. 直播中 + 开播事件
+let engine5 = WatchEngine(config: EngineConfig(confirmCount: 2, confirmSeconds: 2))
+engine5.arm(at: t0)
+events = engine5.process(lines: [line("1.2万人看过", midY: 0.25, height: 0.016)], at: t0)
+expect(events.contains(.liveStarted), "首次看到 N人看过 应触发 liveStarted")
+expect(engine5.phase == .live && engine5.statusLabel == "直播中", "状态应为 直播中")
+events = engine5.process(lines: [line("1.3万人看过", midY: 0.25, height: 0.016)], at: t0.addingTimeInterval(1))
+expect(events.isEmpty, "持续直播中不应重复触发 liveStarted")
+
+// 13. 复核期间画面持续读不到字超过阈值 → 撤销复核
+let engine6 = WatchEngine(config: EngineConfig(confirmCount: 2, confirmSeconds: 2))
+engine6.arm(at: t0)
+_ = engine6.process(lines: centerEnded, at: t0)
+_ = engine6.process(lines: [], at: t0.addingTimeInterval(1))
+expect(engine6.phase == .reviewing, "偶尔空帧不应立即撤销")
+_ = engine6.process(lines: [], at: t0.addingTimeInterval(7))
+expect(engine6.phase == .armed && engine6.pendingHits == 0, "长时间无有效信号应撤销复核")
+
+// 14. 配置边界
+let engine7 = WatchEngine()
+engine7.setConfig(EngineConfig(confirmCount: 99, confirmSeconds: -3))
+expect(engine7.config.confirmCount == 5 && engine7.config.confirmSeconds == 0, "配置应被钳制到合法范围")
+
+print(failures == 0 ? "ALL PASSED (\(checks) checks)" : "FAILED: \(failures)/\(checks)")
+exit(failures == 0 ? 0 : 1)

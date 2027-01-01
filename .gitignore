@@ -1,0 +1,9 @@
+dist/
+.DS_Store
+*.xcuserstate
+ios/build/
+ios/out/
+ios/*.ipa
+ios/build.log
+ios/DingBo.xcodeproj/
+ref/

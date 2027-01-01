@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""生成盯播 3.0 的本地素材：App 图标、铃声、静音保活音频、识别自检样例图。
+用法：python tools/gen_assets.py
+"""
+import math
+import os
+import struct
+import wave
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RES = os.path.join(ROOT, "ios", "DingBo", "Resources")
+ASSETS = os.path.join(ROOT, "ios", "DingBo", "Assets.xcassets")
+os.makedirs(RES, exist_ok=True)
+os.makedirs(os.path.join(ASSETS, "AppIcon.appiconset"), exist_ok=True)
+
+FONT_BOLD = r"C:\Windows\Fonts\msyhbd.ttc"
+FONT_REG = r"C:\Windows\Fonts\msyh.ttc"
+
+
+def hex_rgb(h):
+    return ((h >> 16) & 0xFF, (h >> 8) & 0xFF, h & 0xFF)
+
+
+def vertical_gradient(size, top, bottom):
+    w, h = size
+    img = Image.new("RGB", size)
+    d = ImageDraw.Draw(img)
+    c1, c2 = hex_rgb(top), hex_rgb(bottom)
+    for y in range(h):
+        t = y / max(1, h - 1)
+        c = tuple(int(c1[i] + (c2[i] - c1[i]) * t) for i in range(3))
+        d.line([(0, y), (w, y)], fill=c)
+    return img
+
+
+def soft_glow(size, center, radius, color, alpha, blur):
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    cx, cy = center
+    d.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], fill=color + (alpha,))
+    return layer.filter(ImageFilter.GaussianBlur(blur))
+
+
+def make_icon():
+    S = 1024
+    base = vertical_gradient((S, S), 0x1B2036, 0x07080C).convert("RGBA")
+
+    base = Image.alpha_composite(base, soft_glow((S, S), (720, 250), 280, hex_rgb(0xFF9A4C), 150, 170))
+    base = Image.alpha_composite(base, soft_glow((S, S), (230, 840), 260, hex_rgb(0x6C63FF), 120, 180))
+
+    # 广播波纹（同心圆弧）
+    ring = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    rd = ImageDraw.Draw(ring)
+    cx, cy = S // 2, S // 2 + 8
+    specs = [(392, 14, 255, 150, 70), (318, 16, 255, 180, 100), (244, 18, 255, 200, 130)]
+    for r, width, col_r, col_g, col_b in specs:
+        rd.arc([cx - r, cy - r, cx + r, cy + r], start=-40, end=220, fill=(col_r, col_g, col_b, 70), width=width)
+        rd.arc([cx - r, cy - r, cx + r, cy + r], start=-40, end=20, fill=(col_r, col_g, col_b, 150), width=width)
+    base = Image.alpha_composite(base, ring)
+
+    # 中心暖色圆 + 字
+    disc = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    dd = ImageDraw.Draw(disc)
+    dd.ellipse([cx - 188, cy - 188, cx + 188, cy + 188], fill=(255, 180, 92, 30))
+    dd.ellipse([cx - 188, cy - 188, cx + 188, cy + 188], outline=(255, 190, 110, 150), width=6)
+    base = Image.alpha_composite(base, disc)
+
+    font = ImageFont.truetype(FONT_BOLD, 300)
+    mask = Image.new("L", (S, S), 0)
+    md = ImageDraw.Draw(mask)
+    bbox = md.textbbox((0, 0), "盯", font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    tx = (S - tw) // 2 - bbox[0]
+    ty = (S - th) // 2 - bbox[1] - 6
+    md.text((tx, ty), "盯", font=font, fill=255)
+
+    grad = vertical_gradient((S, S), 0xFFD27A, 0xFF6B57).convert("RGBA")
+    # 给字加一点暖色外发光
+    glow_mask = mask.filter(ImageFilter.GaussianBlur(26))
+    glow = Image.new("RGBA", (S, S), (255, 130, 80, 0))
+    glow.putalpha(glow_mask.point(lambda v: int(v * 0.55)))
+    base = Image.alpha_composite(base, glow)
+
+    glyph = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    glyph.paste(grad, (0, 0), mask)
+    base = Image.alpha_composite(base, glyph)
+
+    # 右下角直播红点
+    dot = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    ddp = ImageDraw.Draw(dot)
+    ddp.ellipse([752, 742, 824, 814], fill=(255, 69, 58, 255))
+    ddp.ellipse([752, 742, 824, 814], outline=(255, 255, 255, 220), width=8)
+    base = Image.alpha_composite(base, dot)
+
+    out = base.convert("RGB")
+    path = os.path.join(ASSETS, "AppIcon.appiconset", "AppIcon-1024.png")
+    out.save(path, "PNG")
+    print("icon:", path)
+
+
+def make_sample_screenshot():
+    W, H = 1179, 2556
+    img = Image.new("RGB", (W, H), (0, 0, 0))
+    d = ImageDraw.Draw(img)
+
+    f_big = ImageFont.truetype(FONT_BOLD, 72)
+    f_title = ImageFont.truetype(FONT_BOLD, 48)
+    f_body = ImageFont.truetype(FONT_REG, 36)
+    f_small = ImageFont.truetype(FONT_REG, 30)
+    f_tiny = ImageFont.truetype(FONT_REG, 26)
+
+    # 状态栏
+    d.text((96, 62), "13:53", font=ImageFont.truetype(FONT_BOLD, 44), fill=(255, 255, 255))
+    # 顶部横幅
+    banner = "直播已结束"
+    bw = d.textlength(banner, font=f_big)
+    d.text(((W - bw) / 2, 178), banner, font=f_big, fill=(255, 255, 255))
+    # 关闭按钮
+    cx, cy, r = W - 118, 212, 26
+    d.line([(cx - r, cy - r), (cx + r, cy + r)], fill=(255, 255, 255), width=8)
+    d.line([(cx - r, cy + r), (cx + r, cy - r)], fill=(255, 255, 255), width=8)
+
+    # 主播信息
+    ax, ay, ar = 200, 520, 98
+    d.ellipse([ax - ar, ay - ar, ax + ar, ay + ar], fill=(16, 16, 18), outline=(255, 255, 255), width=6)
+    f_logo = ImageFont.truetype(FONT_BOLD, 44)
+    lw = d.textlength("Bas", font=f_logo)
+    d.text((ax - lw / 2, ay - 30), "Bas", font=f_logo, fill=(255, 255, 255))
+    d.text((340, 448), "Bas Studio & 商艺社", font=f_title, fill=(255, 255, 255))
+    d.text((340, 522), "1人看过", font=f_small, fill=(150, 150, 156))
+
+    # 预约卡片
+    d.rounded_rectangle([84, 700, W - 84, 1110], radius=36, fill=(28, 28, 31))
+    d.text((128, 762), "提前预约，锁定下场精彩直播~", font=f_title, fill=(255, 255, 255))
+    d.line([(128, 870), (W - 128, 870)], fill=(62, 62, 66), width=2)
+    d.text((128, 960), "多人想看", font=f_body, fill=(240, 240, 242))
+    d.rounded_rectangle([W - 420, 928, W - 128, 1030], radius=14, fill=(70, 70, 74))
+    d.text((W - 330, 950), "已预约", font=f_body, fill=(235, 235, 238))
+
+    # 关注引导卡片
+    d.rounded_rectangle([84, 1160, W - 84, 1480], radius=36, fill=(24, 24, 27))
+    d.text((130, 1236), "去关注频道", font=f_title, fill=(255, 255, 255))
+    d.text((130, 1316), "看关注的主播直播", font=f_small, fill=(170, 170, 176))
+    d.text((W - 190, 1290), "›", font=ImageFont.truetype(FONT_BOLD, 84), fill=(200, 200, 205))
+
+    # 推荐区
+    d.line([(100, 1640), (W / 2 - 150, 1640)], fill=(50, 50, 54), width=2)
+    d.line([(W / 2 + 150, 1640), (W - 100, 1640)], fill=(50, 50, 54), width=2)
+    guess = "猜你喜欢"
+    gw = d.textlength(guess, font=f_body)
+    d.text(((W - gw) / 2, 1612), guess, font=f_body, fill=(130, 130, 136))
+
+    d.rounded_rectangle([84, 1720, 570, 2360], radius=24, fill=(36, 32, 36))
+    d.rounded_rectangle([606, 1720, W - 84, 2360], radius=24, fill=(38, 40, 46))
+    d.text((120, 2260), "山里的苗族姑娘", font=f_body, fill=(255, 255, 255))
+    d.text((642, 2260), "南昌同城的来聊天！", font=f_body, fill=(255, 255, 255))
+    d.text((516, 2260), "10", font=f_small, fill=(200, 200, 205))
+    d.text((W - 124, 2260), "0", font=f_small, fill=(200, 200, 205))
+
+    d.text((100, 2430), "本图为盯播内置自检样例 · 非真实直播间", font=f_tiny, fill=(86, 86, 92))
+
+    path = os.path.join(RES, "sample_ended.png")
+    img.save(path, "PNG", optimize=True)
+    print("sample:", path)
+
+
+def write_wav(path, samples, sr=44100):
+    with wave.open(path, "w") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        frames = bytearray()
+        for s in samples:
+            v = max(-1.0, min(1.0, s))
+            frames += struct.pack("<h", int(v * 32767))
+        w.writeframes(bytes(frames))
+
+
+def make_sounds():
+    sr = 44100
+
+    # 1) 静音保活
+    write_wav(os.path.join(RES, "silence.wav"), [0.0] * sr)
+
+    # 2) 脉冲铃声：叮-叮-叮 + 急促三连音，3.2 秒循环
+    dur = 3.2
+    n = int(sr * dur)
+    buf = [0.0] * n
+
+    def bell(start, freq, length, amp):
+        i0 = int(start * sr)
+        for k in range(int(length * sr)):
+            if i0 + k >= n:
+                break
+            t = k / sr
+            env = min(1.0, t / 0.006) * math.exp(-t * 5.2)
+            s = (
+                math.sin(2 * math.pi * freq * t)
+                + 0.42 * math.sin(2 * math.pi * freq * 2.01 * t)
+                + 0.22 * math.sin(2 * math.pi * freq * 3.02 * t)
+            )
+            buf[i0 + k] += amp * env * s / 1.5
+
+    def beep(start, freq, length, amp):
+        i0 = int(start * sr)
+        for k in range(int(length * sr)):
+            if i0 + k >= n:
+                break
+            t = k / sr
+            env = min(1.0, t / 0.004) * min(1.0, (length - t) / 0.02)
+            s = math.sin(2 * math.pi * freq * t) + 0.3 * math.sin(2 * math.pi * freq * 2 * t)
+            buf[i0 + k] += amp * env * s / 1.3
+
+    bell(0.00, 880, 0.55, 0.62)
+    bell(0.42, 1108, 0.55, 0.68)
+    bell(0.84, 1318, 0.70, 0.78)
+    for i in range(4):
+        beep(1.70 + i * 0.26, 1318, 0.17, 0.72)
+
+    write_wav(os.path.join(RES, "alarm_pulse.wav"), buf, sr)
+
+    # 3) 警笛：高低双音扫频，3.2 秒循环
+    dur = 3.2
+    n = int(sr * dur)
+    buf = [0.0] * n
+    phase = 0.0
+    for k in range(n):
+        t = k / sr
+        # 0.8s 一个来回，频率在 660~1100Hz 之间三角波扫动
+        cycle = (t % 0.8) / 0.8
+        tri = 1.0 - abs(2.0 * cycle - 1.0)
+        freq = 660.0 + (1100.0 - 660.0) * tri
+        phase += 2 * math.pi * freq / sr
+        env = min(1.0, t / 0.02) * min(1.0, (dur - t) / 0.02)
+        s = math.sin(phase) + 0.35 * math.sin(2 * phase) + 0.12 * math.sin(3 * phase)
+        buf[k] = 0.8 * env * s / 1.35
+
+    write_wav(os.path.join(RES, "alarm_siren.wav"), buf, sr)
+    print("sounds: silence.wav, alarm_pulse.wav, alarm_siren.wav")
+
+
+if __name__ == "__main__":
+    make_icon()
+    make_sample_screenshot()
+    make_sounds()

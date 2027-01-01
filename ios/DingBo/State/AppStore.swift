@@ -1,0 +1,520 @@
+import Foundation
+import SwiftUI
+import UIKit
+import Combine
+
+@MainActor
+final class AppStore: ObservableObject {
+
+    // MARK: - 界面状态
+
+    @Published var tab: AppTab = .watch
+    @Published var settings: DetectionSettings {
+        didSet {
+            guard settings != oldValue else { return }
+            saveSettings()
+            pushConfig()
+            applyIdleTimer()
+        }
+    }
+
+    /// 最近一次粘贴 / 输入的分享文案
+    @Published var draft: String = ""
+    /// 最近打开过的直播间
+    @Published var rooms: [RoomLink] = []
+    /// 当前盯的直播间
+    @Published var activeRoomID: UUID?
+
+    /// 屏幕识别是否在进行（收到扩展的 ready / scan 事件后为 true）
+    @Published private(set) var monitoring = false
+    /// 扩展上报的识别阶段
+    @Published private(set) var phase: WatchPhase = .idle
+    @Published private(set) var statusLabel = "未布防"
+    @Published private(set) var scans = 0
+    @Published private(set) var hits = 0
+    @Published private(set) var need = 2
+    @Published private(set) var lastSnippet = ""
+    @Published private(set) var lastMatched = ""
+    @Published private(set) var lastZone = ""
+    @Published private(set) var lastScanAt: Date?
+    @Published private(set) var watchStartedAt: Date?
+
+    /// 下播闹钟是否正在响
+    @Published private(set) var isAlarming = false
+    @Published private(set) var logs: [LogEntry] = []
+
+    /// 当前响的是不是「测试下播提醒」
+    var isTestAlarmActive: Bool { alarmIsTest }
+
+    /// 顶部轻提示
+    @Published var banner: String?
+
+    /// Sheet 路由
+    @Published var showSelfTest = false
+    @Published var showUsage = false
+    @Published var showLogs = false
+
+    /// 回到前台时自增，让「本机应用」页重新检测安装状态
+    @Published var installRevision = 0
+
+    // MARK: - 私有
+
+    private var observation: DarwinObservation?
+    private var bannerTask: Task<Void, Never>?
+    private var keepAliveCancelTask: Task<Void, Never>?
+    private var alarmIsTest = false
+    private var lastLoggedHits = 0
+    private var loggedLive = false
+
+    // MARK: - 生命周期
+
+    init() {
+        let defaults = UserDefaults.standard
+        if let data = defaults.data(forKey: AppConfig.settingsKey),
+           let saved = try? JSONDecoder().decode(DetectionSettings.self, from: data) {
+            settings = saved
+        } else {
+            settings = DetectionSettings()
+        }
+        if let data = defaults.data(forKey: AppConfig.roomsKey),
+           let saved = try? JSONDecoder().decode([RoomLink].self, from: data) {
+            rooms = saved
+        }
+        activeRoomID = rooms.first?.id
+        startBus()
+    }
+
+    // MARK: - 与广播扩展通信
+
+    private func startBus() {
+        observation = DarwinBus.observe(prefix: DarwinBus.eventPrefix) { [weak self] payload in
+            guard let evt = DarwinBus.decode(BusEvent.self, payload) else { return }
+            Task { @MainActor [weak self] in
+                self?.handle(evt)
+            }
+        }
+    }
+
+    /// 把当前的确认次数 / 确认时长下发给扩展
+    func pushConfig() {
+        Bus.toExtension(BusEvent(t: "cfg", count: settings.confirmCount, seconds: Double(settings.confirmSeconds)))
+    }
+
+    // MARK: - 扩展事件
+
+    private func handle(_ evt: BusEvent) {
+        switch evt.t {
+        case "ready":
+            monitoring = true
+            phase = .armed
+            statusLabel = evt.label ?? "等待画面"
+            scans = 0
+            hits = 0
+            need = settings.confirmCount
+            lastSnippet = ""
+            lastMatched = ""
+            lastZone = ""
+            lastScanAt = nil
+            watchStartedAt = Date()
+            lastLoggedHits = 0
+            loggedLive = false
+            keepAliveCancelTask?.cancel()
+            AlarmPlayer.shared.startKeepAlive()
+            applyIdleTimer()
+            pushConfig()
+            addLog(.info, "屏幕识别已启动", "切回直播 App，保持画面可见")
+
+        case "resumed":
+            monitoring = true
+            applySnapshot(evt)
+            if watchStartedAt == nil { watchStartedAt = Date() }
+            AlarmPlayer.shared.startKeepAlive()
+            applyIdleTimer()
+
+        case "scan":
+            if !monitoring {
+                monitoring = true
+                watchStartedAt = Date()
+                AlarmPlayer.shared.startKeepAlive()
+                applyIdleTimer()
+            }
+            let oldPhase = phase
+            applySnapshot(evt)
+
+            if phase == .reviewing {
+                if oldPhase != .reviewing || lastLoggedHits != hits {
+                    lastLoggedHits = hits
+                    addLog(.review, "发现下播信号 · 复核中",
+                           "\(zoneText) · 命中「\(lastMatched)」· \(hits)/\(need) 次")
+                }
+            } else if oldPhase == .reviewing && phase == .armed {
+                lastLoggedHits = 0
+                addLog(.info, "复核撤销，继续盯播", "画面中已没有稳定的下播提示")
+            }
+
+        case "live":
+            let oldPhase = phase
+            applySnapshot(evt)
+            if oldPhase != .live || !loggedLive {
+                loggedLive = true
+                lastLoggedHits = 0
+                addLog(.live, "看到直播画面", lastMatched.isEmpty ? lastSnippet : "命中「\(lastMatched)」")
+                if settings.notifyLive && !isAlarming {
+                    showBanner("已看到直播画面，开始盯下播信号")
+                    NotificationService.shared.post(
+                        id: "dingbo.live",
+                        title: "直播画面正常",
+                        body: "盯播已看到直播画面，直播结束时会立刻提醒你",
+                        sound: false,
+                        timeSensitive: false
+                    )
+                }
+            }
+
+        case "ended":
+            applySnapshot(evt)
+            addLog(.ended, "确认下播", lastMatched.isEmpty ? lastSnippet : "\(zoneText) · 命中「\(lastMatched)」")
+            triggerAlarm(test: false)
+
+        case "paused":
+            statusLabel = "已暂停"
+            addLog(.warning, "屏幕识别已暂停", "在控制中心点继续录屏即可恢复")
+
+        case "stopped":
+            let wasMonitoring = monitoring
+            monitoring = false
+            phase = .idle
+            statusLabel = "未布防"
+            hits = 0
+            watchStartedAt = nil
+            lastLoggedHits = 0
+            loggedLive = false
+            AlarmPlayer.shared.stopKeepAlive()
+            applyIdleTimer()
+            if wasMonitoring {
+                addLog(.warning, "屏幕识别已停止", "本次共扫描 \(scans) 次")
+            }
+
+        default:
+            break
+        }
+    }
+
+    private func applySnapshot(_ evt: BusEvent) {
+        if let raw = evt.phase, let parsed = WatchPhase(rawValue: raw) {
+            phase = parsed
+        }
+        if let v = evt.label, !v.isEmpty { statusLabel = v }
+        if let v = evt.scans { scans = v }
+        if let v = evt.hits { hits = v }
+        if let v = evt.need { need = v }
+        if let v = evt.snippet { lastSnippet = v }
+        if evt.t == "scan" || evt.t == "live" || evt.t == "ended" {
+            lastMatched = evt.matched ?? ""
+            lastZone = evt.zone ?? ""
+            lastScanAt = Date()
+        }
+    }
+
+    private var zoneText: String {
+        lastZone == "top" ? "顶部横幅" : "整屏识别"
+    }
+
+    // MARK: - 开始 / 停止
+
+    /// 点「我已进房，开始盯播」时调用：清空上一轮记录、启动保活，然后由界面唤起系统广播弹窗
+    func prepareForStart() {
+        guard !monitoring else { return }
+        scans = 0
+        hits = 0
+        need = settings.confirmCount
+        lastSnippet = ""
+        lastMatched = ""
+        lastZone = ""
+        lastScanAt = nil
+        watchStartedAt = nil
+        lastLoggedHits = 0
+        loggedLive = false
+
+        NotificationService.shared.requestAuthorization()
+        AlarmPlayer.shared.startKeepAlive()
+        pushConfig()
+        addLog(.info, "准备开启屏幕识别", "在系统弹窗中选择「盯播」，再点「开始直播」")
+
+        // 用户取消系统弹窗时，9 秒后自动停掉保活
+        keepAliveCancelTask?.cancel()
+        keepAliveCancelTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 9_000_000_000)
+            guard !Task.isCancelled else { return }
+            guard let self else { return }
+            if !self.monitoring && !self.isAlarming {
+                AlarmPlayer.shared.stopKeepAlive()
+            }
+        }
+    }
+
+    /// 主动停止盯播（通知扩展结束屏幕广播，并立即更新界面）
+    func stopMonitoring() {
+        let wasMonitoring = monitoring
+        keepAliveCancelTask?.cancel()
+        monitoring = false
+        phase = .idle
+        statusLabel = "未布防"
+        hits = 0
+        watchStartedAt = nil
+        lastLoggedHits = 0
+        loggedLive = false
+        Bus.toExtension(BusEvent(t: "stop"))
+        AlarmPlayer.shared.stopKeepAlive()
+        applyIdleTimer()
+        if wasMonitoring {
+            addLog(.warning, "已停止盯播", "屏幕录制将在约 1 秒内结束")
+        }
+    }
+
+    // MARK: - 提醒
+
+    /// 测试下播提醒（不影响正在进行的盯播）
+    func testAlarm() {
+        guard !isAlarming else { return }
+        addLog(.review, "测试下播提醒", "响铃 / 振动约 4 秒，或点「停止响铃」结束")
+        triggerAlarm(test: true)
+    }
+
+    private func triggerAlarm(test: Bool) {
+        guard !isAlarming else { return }
+        alarmIsTest = test
+        isAlarming = true
+        NotificationService.shared.requestAuthorization()
+        AlarmPlayer.shared.startAlarm(
+            ringtone: settings.ringtone,
+            ring: settings.ringEnabled,
+            vibrate: settings.vibrateEnabled
+        )
+
+        let title = test ? "测试提醒：直播已结束" : "直播已结束"
+        let body: String
+        if let room = activeRoom {
+            body = "\(room.title) 已下播，点按打开盯播"
+        } else if !lastMatched.isEmpty {
+            body = "检测到「\(lastMatched)」，点按停止提醒"
+        } else {
+            body = "主播已下播，点按打开盯播"
+        }
+        NotificationService.shared.post(
+            id: "dingbo.end",
+            title: title,
+            body: body,
+            sound: settings.ringEnabled,
+            timeSensitive: true
+        )
+        applyIdleTimer()
+    }
+
+    /// 停止响铃；真实的盯播提醒停止后会自动结束本轮盯播
+    func stopAlarm() {
+        guard isAlarming else { return }
+        let wasTest = alarmIsTest
+        isAlarming = false
+        alarmIsTest = false
+        AlarmPlayer.shared.stopAlarm()
+        NotificationService.shared.cancel(id: "dingbo.end")
+        if wasTest {
+            if monitoring { AlarmPlayer.shared.startKeepAlive() }
+            applyIdleTimer()
+        } else if monitoring {
+            stopMonitoring()
+        } else {
+            applyIdleTimer()
+        }
+    }
+
+    /// 试听当前铃声（约 4 秒）
+    func previewRingtone() {
+        guard !isAlarming else { return }
+        AlarmPlayer.shared.preview(
+            ringtone: settings.ringtone,
+            ring: true,
+            vibrate: settings.vibrateEnabled
+        )
+    }
+
+    // MARK: - 直播间链接
+
+    var parsedDraft: ParsedLink? {
+        LinkParser.parse(draft)
+    }
+
+    /// 当前盯的直播间
+    var activeRoom: RoomLink? {
+        if let id = activeRoomID, let room = rooms.first(where: { $0.id == id }) {
+            return room
+        }
+        return rooms.first
+    }
+
+    /// 粘贴板里如果有内容，填入输入框
+    func pasteFromPasteboard() {
+        if let text = UIPasteboard.general.string,
+           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            draft = text
+        }
+    }
+
+    func clearDraft() {
+        draft = ""
+    }
+
+    /// 取昵称：优先用从文案里解析到的，否则回查历史记录
+    func nickname(for parsed: ParsedLink) -> String? {
+        if let name = parsed.nickname, !name.isEmpty { return name }
+        return rooms.first(where: { $0.urlString == parsed.urlString })?.nickname
+    }
+
+    /// 用已识别的链接打开直播 App
+    func openDraft() {
+        guard let parsed = parsedDraft else { return }
+        let room = upsertRoom(parsed)
+        activeRoomID = room.id
+        openURL(parsed.urlString)
+    }
+
+    /// 从最近记录打开
+    func openRoom(_ room: RoomLink) {
+        draft = room.urlString
+        activeRoomID = room.id
+        if let idx = rooms.firstIndex(where: { $0.id == room.id }) {
+            var updated = rooms.remove(at: idx)
+            updated.lastOpenedAt = Date()
+            rooms.insert(updated, at: 0)
+            saveRooms()
+        }
+        openURL(room.urlString)
+    }
+
+    /// 盯播中：切回直播间
+    func returnToRoom() {
+        if let room = activeRoom {
+            openURL(room.urlString)
+        } else if let platform = parsedDraft?.platform {
+            openApp(platform)
+        }
+    }
+
+    func upsertRoom(_ parsed: ParsedLink) -> RoomLink {
+        if let idx = rooms.firstIndex(where: { $0.urlString == parsed.urlString }) {
+            var room = rooms.remove(at: idx)
+            room.lastOpenedAt = Date()
+            room.platform = parsed.platform
+            if let name = parsed.nickname, !name.isEmpty { room.nickname = name }
+            if room.roomCode == nil { room.roomCode = parsed.roomCode }
+            rooms.insert(room, at: 0)
+            saveRooms()
+            return room
+        }
+        let room = RoomLink(
+            urlString: parsed.urlString,
+            platform: parsed.platform,
+            nickname: parsed.nickname,
+            note: nil,
+            roomCode: parsed.roomCode,
+            lastOpenedAt: Date()
+        )
+        rooms.insert(room, at: 0)
+        if rooms.count > 30 { rooms = Array(rooms.prefix(30)) }
+        saveRooms()
+        return room
+    }
+
+    func renameRoom(_ room: RoomLink, to newName: String) {
+        guard let idx = rooms.firstIndex(where: { $0.id == room.id }) else { return }
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        rooms[idx].note = trimmed.isEmpty ? nil : String(trimmed.prefix(24))
+        saveRooms()
+    }
+
+    func removeRoom(_ room: RoomLink) {
+        rooms.removeAll(where: { $0.id == room.id })
+        if activeRoomID == room.id { activeRoomID = rooms.first?.id }
+        saveRooms()
+    }
+
+    func clearRooms() {
+        rooms.removeAll()
+        activeRoomID = nil
+        saveRooms()
+        showBanner("已清空最近链接")
+    }
+
+    private func saveRooms() {
+        if let data = try? JSONEncoder().encode(rooms) {
+            UserDefaults.standard.set(data, forKey: AppConfig.roomsKey)
+        }
+    }
+
+    // MARK: - 本机应用
+
+    func isInstalled(_ platform: Platform) -> Bool {
+        guard let url = URL(string: platform.schemeURL) else { return false }
+        return UIApplication.shared.canOpenURL(url)
+    }
+
+    func openApp(_ platform: Platform) {
+        if let url = URL(string: platform.schemeURL), UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
+        } else if let store = platform.storeURL {
+            UIApplication.shared.open(store)
+        }
+    }
+
+    private func openURL(_ string: String) {
+        guard let url = URL(string: string) else { return }
+        UIApplication.shared.open(url)
+    }
+
+    // MARK: - 前台 / 计时器
+
+    func handleForeground() {
+        installRevision += 1
+        applyIdleTimer()
+    }
+
+    private func applyIdleTimer() {
+        UIApplication.shared.isIdleTimerDisabled = (monitoring && settings.keepScreenOn) || isAlarming
+    }
+
+    // MARK: - 提示与日志
+
+    func showBanner(_ text: String) {
+        banner = text
+        bannerTask?.cancel()
+        bannerTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_800_000_000)
+            guard !Task.isCancelled else { return }
+            guard let self else { return }
+            if self.banner == text { self.banner = nil }
+        }
+    }
+
+    private func addLog(_ kind: LogEntry.Kind, _ title: String, _ detail: String? = nil) {
+        logs.insert(LogEntry(date: Date(), kind: kind, title: title, detail: detail), at: 0)
+        if logs.count > 60 { logs.removeLast(logs.count - 60) }
+    }
+
+    func clearLogs() {
+        logs.removeAll()
+    }
+
+    // MARK: - 设置持久化
+
+    private func saveSettings() {
+        if let data = try? JSONEncoder().encode(settings) {
+            UserDefaults.standard.set(data, forKey: AppConfig.settingsKey)
+        }
+    }
+
+    func resetSettings() {
+        settings = DetectionSettings()
+        showBanner("已恢复默认设置")
+    }
+}
