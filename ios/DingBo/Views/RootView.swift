@@ -185,7 +185,7 @@ struct BroadcastGuideOverlay: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    if !Bundle.main.hasEmbeddedBroadcastExtension {
+                    if !Bundle.hasEmbeddedBroadcastExtension {
                         Text("当前安装包缺少屏幕识别扩展（可能签名时被移除）。请重新安装，并在签名工具里保留扩展（Sideloadly 不要勾选 Remove Extensions）。")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Palette.danger)

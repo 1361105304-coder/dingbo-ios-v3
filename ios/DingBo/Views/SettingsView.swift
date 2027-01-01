@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
     @State private var showRingtoneImporter = false
+    @State private var showDiagnostics = false
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -33,6 +34,28 @@ struct SettingsView: View {
                 store.showBanner("选择文件失败，请重试")
             }
         }
+        .alert("屏幕识别诊断", isPresented: $showDiagnostics) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(diagnosticText)
+        }
+    }
+
+    private var diagnosticText: String {
+        let mainID = Bundle.main.bundleIdentifier ?? "未知"
+        let embedded = Bundle.hasEmbeddedBroadcastExtension
+        let extID = Bundle.broadcastExtensionID
+        let prefixOK = extID.hasPrefix(mainID + ".")
+        let extLine = embedded ? "已嵌入" : "未找到（签名时可能被移除）"
+        let prefixLine = prefixOK ? "正常" : "不一致（主包被改过 Bundle ID 时，系统会忽略扩展）"
+        return """
+        主 App：\(mainID)
+        屏幕识别扩展：\(extLine)
+        扩展 Bundle ID：\(extID)
+        前缀匹配：\(prefixLine)
+
+        在系统「直播屏幕」列表里要选中「盯播」再点「开始直播」；若列表里没有「盯播」，请重启手机或重新安装（Sideloadly 不要改 Bundle ID、不要勾选 Remove Extensions）。
+        """
     }
 
     private var divider: some View {
@@ -277,6 +300,10 @@ struct SettingsView: View {
                 divider
                 toolRow(icon: "bell.badge.fill", title: "测试下播提醒", detail: "响铃 / 振动 / 全屏提醒", tint: Palette.danger) {
                     store.testAlarm()
+                }
+                divider
+                toolRow(icon: "waveform.path.ecg", title: "屏幕识别诊断", detail: "扩展 / Bundle ID", tint: Palette.success) {
+                    showDiagnostics = true
                 }
                 divider
                 toolRow(icon: "list.bullet.rectangle", title: "识别记录", detail: store.logs.isEmpty ? "暂无" : "\(store.logs.count) 条", tint: Palette.cyan) {

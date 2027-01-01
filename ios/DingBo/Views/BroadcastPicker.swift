@@ -35,14 +35,14 @@ struct BroadcastPickerView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
         let picker = RPSystemBroadcastPickerView(frame: CGRect(origin: .zero, size: size))
-        picker.preferredExtension = Bundle.main.broadcastExtensionID
+        picker.preferredExtension = Bundle.broadcastExtensionID
         picker.showsMicrophoneButton = false
         picker.backgroundColor = .clear
         return picker
     }
 
     func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {
-        uiView.preferredExtension = Bundle.main.broadcastExtensionID
+        uiView.preferredExtension = Bundle.broadcastExtensionID
     }
 }
 
@@ -50,7 +50,7 @@ struct BroadcastPickerView: UIViewRepresentable {
 enum BroadcastStarter {
     @MainActor
     static func start() {
-        let extensionID = Bundle.main.broadcastExtensionID
+        let extensionID = Bundle.broadcastExtensionID
         let picker = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 64, height: 64))
         picker.preferredExtension = extensionID
         picker.showsMicrophoneButton = false
