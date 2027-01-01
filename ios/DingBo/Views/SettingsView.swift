@@ -1,8 +1,10 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
     @State private var showDiagnostics = false
+    @State private var showRingtoneImporter = false
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -18,6 +20,16 @@ struct SettingsView: View {
             .padding(.top, 8)
             .padding(.bottom, 120)
         }
+        .fileImporter(isPresented: $showRingtoneImporter,
+                      allowedContentTypes: [.audio, UTType(filenameExtension: "m4r") ?? .audio]) { result in
+            switch result {
+            case .success(let url):
+                Task { await store.importRingtone(from: url) }
+            case .failure(let error):
+                store.showBanner("无法选择文件：\(error.localizedDescription)")
+            }
+        }
+        .onDisappear { store.stopRingtonePreview() }
         .alert("屏幕识别诊断", isPresented: $showDiagnostics) {
             Button("好", role: .cancel) {}
         } message: {
@@ -109,7 +121,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 ToggleRow(
                     title: "系统响铃",
-                    subtitle: "跟随 iPhone 铃声音量",
+                    subtitle: "使用所选铃声",
                     isOn: $store.settings.ringEnabled
                 )
                 divider
@@ -123,7 +135,7 @@ struct SettingsView: View {
                 divider
                 ToggleRow(
                     title: "全屏优先提醒",
-                    subtitle: "后台请求系统来电 · 前台滑动关闭",
+                    subtitle: store.ringtone.isCustom && store.settings.ringEnabled ? "自定义铃声：后台通知 · 前台全屏" : "后台请求系统来电 · 前台滑动关闭",
                     isOn: Binding(
                         get: { store.settings.fullScreenAlarm && store.settings.callStyleAlert },
                         set: { enabled in
@@ -134,7 +146,7 @@ struct SettingsView: View {
                         }
                     )
                 )
-                Text("iPhone 设置 → App → 电话 → 来电 → 全屏")
+                Text(store.ringtone.isCustom && store.settings.ringEnabled ? "系统来电仅支持内置倒影；自定义铃声使用后台有声通知。" : "iPhone 设置 → App → 电话 → 来电 → 全屏")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Palette.text3)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -145,32 +157,61 @@ struct SettingsView: View {
     }
 
     private var ringtoneRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 7) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("提醒铃声")
                     .font(.system(size: 15.5, weight: .semibold))
                     .foregroundStyle(Palette.text)
-                Text("Apple 系统来电铃声")
+                Text(store.ringtone.isCustom ? store.ringtone.name : "倒影 · Reflection")
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.text3)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
-            Spacer(minLength: 6)
-            Button {
-                store.previewRingtone()
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 11, weight: .heavy))
-                    Text("试听")
-                        .font(.system(size: 13, weight: .semibold))
+            Spacer(minLength: 4)
+            if store.importingRingtone {
+                ProgressView().tint(Palette.accent)
+                    .accessibilityLabel("正在导入铃声")
+            } else {
+                Menu {
+                    Button { showRingtoneImporter = true } label: {
+                        Label("从文件选择", systemImage: "folder")
+                    }
+                    Button { store.restoreDefaultRingtone() } label: {
+                        Label("恢复默认倒影", systemImage: "arrow.counterclockwise")
+                    }
+                    .disabled(!store.ringtone.isCustom)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("自定义")
+                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.accent)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 9)
+                    .background(Capsule().fill(Palette.accent.opacity(0.12)))
+                    .fixedSize()
+                    .accessibilityLabel("自定义铃声")
+                }
+                .disabled(store.isAlarming)
+            }
+            Button { store.previewRingtone() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: store.isPreviewingRingtone ? "stop.fill" : "play.fill")
+                        .font(.system(size: 10, weight: .heavy))
+                    Text(store.isPreviewingRingtone ? "停止" : "试听")
+                        .font(.system(size: 12, weight: .semibold))
                 }
                 .foregroundStyle(Palette.accent)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
                 .background(Capsule().fill(Palette.accent.opacity(0.12)))
+                .fixedSize()
             }
             .buttonStyle(PressScaleStyle())
-            .accessibilityLabel("试听系统来电铃声")
+            .disabled(store.isAlarming || store.importingRingtone)
+            .accessibilityLabel(store.isPreviewingRingtone ? "停止试听" : "试听当前铃声")
         }
         .padding(.vertical, 11)
     }

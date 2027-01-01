@@ -41,8 +41,8 @@ final class CallAlarm: NSObject, CXProviderDelegate {
         config.maximumCallGroups = 1
         config.maximumCallsPerCallGroup = 1
         config.supportedHandleTypes = [.generic]
-        // nil 让系统选择默认来电铃声，静音仅用于用户明确关闭响铃。
-        config.ringtoneSound = ring ? nil : "silence.wav"
+        // CallKit 官方仅支持 App bundle 铃声资源；导入的自定义铃声改走通知。
+        config.ringtoneSound = ring ? RingtoneChoice.reflection.fileName : "silence.wav"
         let created = CXProvider(configuration: config)
         created.setDelegate(self, queue: .main)
         provider = created

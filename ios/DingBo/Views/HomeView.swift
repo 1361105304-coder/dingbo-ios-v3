@@ -21,15 +21,10 @@ struct HomeView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Palette.accentGradient)
-                    .frame(width: 40, height: 40)
-                    .shadow(color: Palette.accent.opacity(0.28), radius: 12, y: 5)
-                Image(systemName: "eye.fill")
-                    .font(.system(size: 17, weight: .heavy))
-                    .foregroundStyle(.white)
-            }
+            Image("LaunchMark")
+                .resizable().scaledToFit()
+                .frame(width: 44, height: 44)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("盯播")
                     .font(.system(size: 25, weight: .heavy))

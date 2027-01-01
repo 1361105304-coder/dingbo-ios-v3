@@ -1,6 +1,6 @@
 workflows:
   dingbo-ios-unsigned:
-    name: DingBo 3.1.2 unsigned IPA
+    name: DingBo 3.2.1 unsigned IPA
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -32,7 +32,7 @@ workflows:
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/DingBo.app out/Payload/
           cd out
-          zip -qry ../DingBo-3.1.2-unsigned.ipa Payload
+          zip -qry ../DingBo-3.2.1-unsigned.ipa Payload
     artifacts:
-      - ios/DingBo-3.1.2-unsigned.ipa
+      - ios/DingBo-3.2.1-unsigned.ipa
       - ios/build.log

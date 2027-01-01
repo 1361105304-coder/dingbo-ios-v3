@@ -7,8 +7,8 @@ struct AlarmView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
 
-    private let blue = Color(hex: 0x3769EF)
-    private let deep = Color(hex: 0x0E182A)
+    private let blue = Color(hex: 0x5140C7)
+    private let deep = Color(hex: 0x201A35)
 
     private var roomLine: String {
         guard !store.isTestAlarmActive else { return "下播提醒测试" }
@@ -36,7 +36,7 @@ struct AlarmView: View {
 
                 Spacer(minLength: 16)
 
-                // 用盯播自身的眼睛标识和蓝色聚焦环，不模拟 iOS 电话界面的专有布局。
+                // 用盯播自身的播放标识和紫色聚焦环，不模拟 iOS 电话界面的专有布局。
                 ZStack {
                     Circle()
                         .strokeBorder(blue.opacity(0.14), lineWidth: 1)
@@ -46,12 +46,12 @@ struct AlarmView: View {
                         .fill(blue.opacity(0.16))
                         .frame(width: compact ? 124 : 154)
                     Circle()
-                        .fill(LinearGradient(colors: [Color(hex: 0x5985FF), blue],
+                        .fill(LinearGradient(colors: [Color(hex: 0x7561E4), blue],
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                         .frame(width: compact ? 94 : 118)
-                    Image(systemName: "eye")
-                        .font(.system(size: compact ? 40 : 48, weight: .semibold))
-                        .foregroundStyle(.white)
+                    Image("LaunchMark")
+                        .resizable().scaledToFit()
+                        .frame(width: compact ? 94 : 118)
                 }
                 .accessibilityHidden(true)
 

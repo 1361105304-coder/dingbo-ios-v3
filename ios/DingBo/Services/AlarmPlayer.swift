@@ -3,8 +3,7 @@ import AVFoundation
 import AudioToolbox
 import Combine
 
-/// 只处理原来的后台保活与振动，不再播放 App 自制铃音。
-/// 真正的系统铃声由 CallKit 或本地通知播放。
+/// 前台持续播放警报；后台由 CallKit 或长音通知负责。
 @MainActor
 final class AlarmPlayer: ObservableObject {
     static let shared = AlarmPlayer()
@@ -13,6 +12,7 @@ final class AlarmPlayer: ObservableObject {
     @Published private(set) var isKeepingAlive = false
 
     private var keepAlivePlayer: AVAudioPlayer?
+    private var tonePlayer: AVAudioPlayer?
     private var vibrateTimer: Timer?
 
     private init() {}
@@ -41,7 +41,36 @@ final class AlarmPlayer: ObservableObject {
         keepAlivePlayer?.stop()
         keepAlivePlayer = nil
         isKeepingAlive = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        if tonePlayer?.isPlaying != true { try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation]) }
+    }
+
+    // MARK: - 提醒铃声
+
+    @discardableResult
+    func playTone(_ choice: RingtoneChoice, preview: Bool = false) -> Bool {
+        if !preview, tonePlayer?.isPlaying == true { return true }
+        stopTone()
+        guard let url = RingtoneLibrary.url(for: choice) ?? RingtoneLibrary.url(for: .reflection) else { return false }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.numberOfLoops = preview ? 0 : -1
+            player.volume = 1
+            player.prepareToPlay()
+            tonePlayer = player
+            return player.play()
+        } catch { return false }
+    }
+
+    func stopTone() {
+        guard tonePlayer != nil else { return }
+        tonePlayer?.stop()
+        tonePlayer = nil
+        if !isKeepingAlive {
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        }
     }
 
     // MARK: - 振动
@@ -59,6 +88,7 @@ final class AlarmPlayer: ObservableObject {
     }
 
     func stopAlarm() {
+        stopTone()
         vibrateTimer?.invalidate()
         vibrateTimer = nil
         isAlarming = false

@@ -46,7 +46,8 @@ struct Analysis: Equatable {
 
 /// 判定规则（纯逻辑，不依赖 Vision，可单独跑测试）
 ///
-/// 抖音下播后，「直播已结束」大字横幅出现在屏幕顶部；其他平台可能出现在画面中央。
+/// 只识别实时 OCR 文字：不匹配截图模板、不依赖平台、背景或主播头像。
+/// 重点匹配「直播已结束」及明确等价状态，位置仅用于决定复核强度。
 /// 因此把提示分成两档：
 /// 1. 强信号：顶部 32% 区域内、字高足够、短句命中下播文案 → 按用户设置的次数 / 时长复核；
 /// 2. 普通信号：其他位置命中 → 次数 +1、时长 +1.5 秒，降低评论/弹幕里「直播结束了吗」的误报。
@@ -72,7 +73,7 @@ enum DetectionRules {
     private static let wantRegex = try! NSRegularExpression(pattern: wantPattern)
 
     /// 评论 / 弹幕里常见的疑问句，命中这些词就不当作下播提示
-    private static let questionWords = ["吗", "？", "?", "没", "什么时候", "啥时候", "是不是", "不是吧"]
+    private static let questionWords = ["吗", "？", "?", "没", "什么时候", "啥时候", "是不是", "不是吧", "尚未", "未结束", "未下播", "没有结束", "即将", "快要", "将要", "结束后", "下播后", "如果", "假如", "是否", "请勿", "识别到", "检测到", "关键词", "出现", "示例", "样例", "测试", "提示文字"]
 
     /// 去掉空白与零宽字符：OCR 经常把一句话拆成多行，或插入不可见字符
     static func normalize(_ text: String) -> String {
@@ -145,12 +146,24 @@ enum DetectionRules {
             return Analysis(verdict: weak, topText: topText, allText: allText)
         }
 
-        // 逐行都没命中：把整屏文字拼起来再试一次（处理一句话被 OCR 拆成两行的情况）
-        let joined = allParts.joined()
-        if let hit = firstMatch(endedRegex, in: joined), !looksLikeQuestion(joined) {
-            let v = Verdict(kind: .ended, matched: hit, zone: "full", lineText: nil)
-            return Analysis(verdict: v, topText: topText, allText: allText)
+        // OCR 有时将「直播已结束」拆成两段；仅拼接相邻且空间接近的行，
+        // 不把画面中毫不相关的文字任意连成下播信号。文字自检无坐标时允许相邻行。
+        for (a, b) in zip(lines, lines.dropFirst()) {
+            let va = normalize(a.text), vb = normalize(b.text)
+            guard !va.isEmpty, !vb.isEmpty, va.count + vb.count <= strongMaxLength else { continue }
+            let xOverlap = min(a.box.maxX, b.box.maxX) - max(a.box.minX, b.box.minX)
+            let vGap = max(0, max(a.box.minY, b.box.minY) - min(a.box.maxY, b.box.maxY))
+            let hGap = max(0, max(a.box.minX, b.box.minX) - min(a.box.maxX, b.box.maxX))
+            let nearby = (a.box == .zero && b.box == .zero) ||
+                (xOverlap > 0 && vGap <= 0.035) ||
+                (abs(a.box.midY - b.box.midY) <= 0.02 && hGap <= 0.035)
+            let merged = va + vb
+            if nearby, let hit = firstMatch(endedRegex, in: merged), !looksLikeQuestion(merged) {
+                let v = Verdict(kind: .ended, matched: hit, zone: "full", lineText: nil)
+                return Analysis(verdict: v, topText: topText, allText: allText)
+            }
         }
+        let joined = allParts.joined()
         if let hit = firstMatch(liveRegex, in: joined) {
             let v = Verdict(kind: .live, matched: hit, zone: nil, lineText: nil)
             return Analysis(verdict: v, topText: topText, allText: allText)

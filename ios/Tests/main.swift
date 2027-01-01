@@ -68,6 +68,14 @@ expect(DetectionRules.classify(lines: [line("主播已下播", midY: 0.5, height
 expect(DetectionRules.classify(lines: [line("本场直播已结束，感谢观看", midY: 0.9, height: 0.03)]).kind == .strongEnded, "本场直播已结束，感谢观看 → strongEnded")
 expect(DetectionRules.classify(lines: [line("今天天气不错", midY: 0.5, height: 0.02)]).kind == .unclear, "无关文字 → unclear")
 
+// 3.2.0: keywords work across the whole screen; nearby OCR fragments only.
+expect(DetectionRules.classify(lines: [line("本场直播已结束", midY: 0.17)]).isEnded, "底部明确结束文字也要识别")
+expect(!DetectionRules.classify(lines: [line("如果直播已结束怎么办", midY: 0.9)]).isEnded, "不应误判假设文案")
+expect(!DetectionRules.classify(lines: [line("识别到直播已结束", midY: 0.9)]).isEnded, "不应误判识别测试自身的说明")
+expect(!DetectionRules.classify(lines: [line("直播已结", midY: 0.9), line("束", midY: 0.15)]).isEnded, "不拼接相隔很远的 OCR 行")
+expect(LinkParser.isXiaohongshuURL(URL(string: "https://xhslink.com/a/test")!), "合法小红书分享域名")
+expect(!LinkParser.isXiaohongshuURL(URL(string: "https://xhslink.com.example.org/a/test")!), "拒绝伪造小红书域名")
+
 print("== 状态机 ==")
 
 let t0 = Date(timeIntervalSince1970: 1_000)

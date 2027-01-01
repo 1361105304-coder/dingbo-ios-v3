@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// 本地通知：后台提醒，使用 iOS 系统默认来电铃声
+/// 本地通知：后台提醒，使用已选铃声
 final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationService()
 
@@ -16,12 +16,12 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// ring 为 false 时发送静默通知
-    func post(id: String, title: String, body: String, ring: Bool, timeSensitive: Bool = true) {
+    func post(id: String, title: String, body: String, ring: Bool, timeSensitive: Bool = true, soundName: String = RingtoneChoice.reflection.fileName) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         if ring {
-            content.sound = .defaultRingtone
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: soundName))
         }
         if timeSensitive {
             content.interruptionLevel = .timeSensitive

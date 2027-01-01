@@ -10,6 +10,9 @@ final class AppStore: ObservableObject {
     // MARK: - 界面状态
 
     @Published var tab: AppTab = .watch
+    @Published private(set) var ringtone = RingtoneLibrary.load()
+    @Published private(set) var importingRingtone = false
+    @Published private(set) var isPreviewingRingtone = false
     @Published var recordingEnabled = false
     @Published var recordingQuality: RecordingQuality = .hd
     @Published private(set) var recordingStatus: String? = nil
@@ -103,6 +106,8 @@ final class AppStore: ObservableObject {
     private var awaitingTask: Task<Void, Never>?
     private var alarmIsTest = false
     private var systemRingTask: Task<Void, Never>?
+    private var roomOpenTask: Task<Void, Never>?
+    private var previewStopTask: Task<Void, Never>?
     private var callRequestedForAlarm = false
     private var alarmNotificationTitle = ""
     private var alarmNotificationBody = ""
@@ -164,8 +169,8 @@ final class AppStore: ObservableObject {
         CallAlarm.shared.onFailed = { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.isAlarming else { return }
-                self.addLog(.warning, "来电式提醒未完成", "已切换至系统通知铃声")
-                self.beginNotificationRinging()
+                self.addLog(.warning, "来电式提醒未完成", "已切换至长音通知")
+                self.routeAlarmAudio()
             }
         }
     }
@@ -175,7 +180,7 @@ final class AppStore: ObservableObject {
         guard isAlarming else { return }
         addLog(.info, "已响应系统提醒", "在盯播内向右滑动即可关闭")
         CallAlarm.shared.dismiss()
-        beginNotificationRinging(delayFirst: true)
+        routeAlarmAudio(delayFirst: true)
         applyIdleTimer()
     }
 
@@ -489,7 +494,7 @@ final class AppStore: ObservableObject {
     /// 测试下播提醒（不影响正在进行的盯播）
     func testAlarm() {
         guard !isAlarming else { return }
-        addLog(.review, "测试下播提醒", "使用系统来电铃声和振动，滑动停止后结束")
+        addLog(.review, "测试下播提醒", "使用当前所选铃声，滑动停止后结束")
         triggerAlarm(test: true)
     }
 
@@ -500,6 +505,7 @@ final class AppStore: ObservableObject {
         callRequestedForAlarm = false
         isAlarming = true
         NotificationService.shared.requestAuthorization()
+        stopRingtonePreview()
         NotificationService.shared.cancel(id: "dingbo.preview")
         AlarmPlayer.shared.startAlarm(vibrate: settings.vibrateEnabled)
 
@@ -515,11 +521,11 @@ final class AppStore: ObservableObject {
         alarmNotificationTitle = title
         alarmNotificationBody = body
 
-        // 下播时仍在其他 App：优先请求系统来电，普通有声通知只在失败时响。
+        // 前台持续播放；其他 App 前台时优先请求系统来电。
         if UIApplication.shared.applicationState != .active, requestPriorityCallIfNeeded() {
-            // 已发起系统请求；由成功/失败回调决定后续显示。
+            // 由系统来电回调决定是否需要长音通知。
         } else {
-            beginNotificationRinging()
+            routeAlarmAudio()
         }
         applyIdleTimer()
     }
@@ -528,7 +534,11 @@ final class AppStore: ObservableObject {
     @discardableResult
     private func requestPriorityCallIfNeeded() -> Bool {
         guard isAlarming, !alarmIsTest, settings.callStyleAlert, !callRequestedForAlarm else { return false }
+        // CallKit cannot play audio imported into Library/Sounds. For an audible custom choice,
+        // prefer its real sound via the local notification path rather than an incorrect ringtone.
+        guard !settings.ringEnabled || !ringtone.isCustom else { return false }
         callRequestedForAlarm = true
+        AlarmPlayer.shared.stopTone()
         systemRingTask?.cancel()
         systemRingTask = nil
         NotificationService.shared.cancel(id: "dingbo.end")
@@ -538,12 +548,32 @@ final class AppStore: ObservableObject {
 
     /// 如果提醒开始于盯播前台，之后用户切去其他 App，仍优先尝试系统来电。
     func handleBackground() {
+        stopRingtonePreview()
         guard isAlarming else { return }
-        if !CallAlarm.shared.isRinging { _ = requestPriorityCallIfNeeded() }
+        AlarmPlayer.shared.stopTone()
+        if !CallAlarm.shared.isRinging, !requestPriorityCallIfNeeded() {
+            beginNotificationRinging()
+        }
     }
 
-    /// 系统通知不会像 AVAudioPlayer 一样无限循环。宿主仍运行时每 30 秒请求一次
-    /// 系统铃声提醒，仅使用同一通知 ID，停止后立即取消任务和通知。
+    /// 前台持续播放所选铃声；后台使用所选通知音作为备用路径。
+    private func routeAlarmAudio(delayFirst: Bool = false) {
+        guard isAlarming, !CallAlarm.shared.isRinging else { return }
+        if UIApplication.shared.applicationState == .active {
+            systemRingTask?.cancel()
+            systemRingTask = nil
+            NotificationService.shared.cancel(id: "dingbo.end")
+            if settings.ringEnabled {
+                if !AlarmPlayer.shared.playTone(ringtone) { beginNotificationRinging(delayFirst: delayFirst) }
+            } else {
+                AlarmPlayer.shared.stopTone()
+            }
+        } else {
+            beginNotificationRinging(delayFirst: delayFirst)
+        }
+    }
+
+    /// 使用所选铃声通知；宿主仍运行时按铃声长度间隔重发。已开始的系统声音由 iOS 控制。
     private func beginNotificationRinging(delayFirst: Bool = false) {
         guard isAlarming, systemRingTask == nil else { return }
         let title = alarmNotificationTitle
@@ -557,9 +587,9 @@ final class AppStore: ObservableObject {
                 guard let self, self.isAlarming else { return }
                 // 来电期间只允许 CallKit 发声，避免系统铃声叠加。
                 if self.settings.ringEnabled && !CallAlarm.shared.isRinging {
-                    NotificationService.shared.post(id: "dingbo.end", title: title, body: body, ring: true)
+                    NotificationService.shared.post(id: "dingbo.end", title: title, body: body, ring: true, soundName: self.ringtone.fileName)
                 }
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                try? await Task.sleep(nanoseconds: UInt64(max(12, min(30, self.ringtone.duration + 1)) * 1_000_000_000))
             }
         }
     }
@@ -587,19 +617,60 @@ final class AppStore: ObservableObject {
         }
     }
 
-    /// 试听一次系统来电铃声（由 iOS 决定实际播放时长）。
-    func previewRingtone() {
-        guard !isAlarming else { return }
-        NotificationService.shared.requestAuthorization { [weak self] granted in
-            Task { @MainActor [weak self] in
-                guard let self, !self.isAlarming else { return }
-                guard granted else {
-                    self.showBanner("请在 iPhone 设置中允许盯播通知和声音")
-                    return
-                }
-                NotificationService.shared.post(id: "dingbo.preview", title: "盯播铃声试听", body: "Apple 系统来电铃声", ring: true, timeSensitive: false)
-            }
+    // MARK: - 铃声选择
+
+    /// 从系统文件选择器导入后转换为通知可播放的 PCM 文件；失败不改变当前选择。
+    func importRingtone(from url: URL) async {
+        guard !isAlarming, !importingRingtone else { return }
+        stopRingtonePreview()
+        importingRingtone = true
+        defer { importingRingtone = false }
+        do {
+            let choice = try await Task.detached(priority: .userInitiated) {
+                try RingtoneLibrary.importAudio(url)
+            }.value
+            guard !isAlarming else { RingtoneLibrary.remove(choice); return }
+            let old = ringtone
+            RingtoneLibrary.save(choice)
+            ringtone = choice
+            RingtoneLibrary.remove(old)
+            showBanner("已选择：\(choice.name)")
+        } catch {
+            showBanner("导入失败：\(error.localizedDescription)")
         }
+    }
+
+    func restoreDefaultRingtone() {
+        guard !isAlarming, !importingRingtone else { return }
+        stopRingtonePreview()
+        let old = ringtone
+        RingtoneLibrary.save(.reflection)
+        ringtone = .reflection
+        RingtoneLibrary.remove(old)
+        showBanner("已恢复倒影")
+    }
+
+    /// 再次点击停止；最多试听前十秒，不发送通知。
+    func previewRingtone() {
+        guard !isAlarming, !importingRingtone else { return }
+        if isPreviewingRingtone { stopRingtonePreview(); return }
+        if AlarmPlayer.shared.playTone(ringtone, preview: true) {
+            isPreviewingRingtone = true
+            let seconds = min(10.1, ringtone.duration)
+            previewStopTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                guard !Task.isCancelled, let self, !self.isAlarming else { return }
+                self.stopRingtonePreview()
+            }
+        } else { showBanner("无法播放，请检查音量") }
+    }
+
+    func stopRingtonePreview() {
+        previewStopTask?.cancel()
+        previewStopTask = nil
+        guard isPreviewingRingtone else { return }
+        isPreviewingRingtone = false
+        AlarmPlayer.shared.stopTone()
     }
 
     // MARK: - 直播间链接
@@ -644,7 +715,7 @@ final class AppStore: ObservableObject {
         guard let parsed = parsedDraft else { return }
         let room = upsertRoom(parsed)
         activeRoomID = room.id
-        openURL(parsed.urlString)
+        openURL(parsed.urlString, platform: parsed.platform)
     }
 
     /// 从最近记录打开
@@ -657,13 +728,13 @@ final class AppStore: ObservableObject {
             rooms.insert(updated, at: 0)
             saveRooms()
         }
-        openURL(room.urlString)
+        openURL(room.urlString, platform: room.platform)
     }
 
     /// 盯播中：切回直播间
     func returnToRoom() {
         if let room = activeRoom {
-            openURL(room.urlString)
+            openURL(room.urlString, platform: room.platform)
         } else if let platform = parsedDraft?.platform {
             openApp(platform)
         }
@@ -737,9 +808,29 @@ final class AppStore: ObservableObject {
         }
     }
 
-    private func openURL(_ string: String) {
-        guard let url = URL(string: string) else { return }
-        UIApplication.shared.open(url)
+    private func openURL(_ string: String, platform: Platform) {
+        guard let url = URL(string: string), ["https", "http"].contains(url.scheme?.lowercased() ?? "") else { return }
+        roomOpenTask?.cancel()
+        guard platform == .xiaohongshu, LinkParser.isXiaohongshuURL(url) else {
+            UIApplication.shared.open(url)
+            return
+        }
+        roomOpenTask = Task { @MainActor [weak self] in
+            // 第一优先：分享链接直接进入已安装的 App，不先打开浏览器。
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            components?.scheme = "https"
+            let nativeURL = components?.url ?? url
+            if await UIApplication.shared.open(nativeURL, options: [.universalLinksOnly: true]) { return }
+            guard !Task.isCancelled else { return }
+            // 短链（xhslink.com）先尝试解析公开 HTTP 跳转，确保目标仍为小红书域名。
+            if let resolved = await XHSLinkResolver.resolve(nativeURL), resolved != nativeURL {
+                guard !Task.isCancelled else { return }
+                if await UIApplication.shared.open(resolved, options: [.universalLinksOnly: true]) { return }
+            }
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+            self?.showBanner("该链接暂不支持原生直达，正在打开网页")
+            UIApplication.shared.open(url)
+        }
     }
 
     // MARK: - 前台 / 计时器
@@ -749,10 +840,10 @@ final class AppStore: ObservableObject {
         if CallAlarm.shared.isRinging {
             // 回到前台时先收起系统来电界面，再由通知接续提示。
             CallAlarm.shared.dismiss()
-            if isAlarming { beginNotificationRinging(delayFirst: true) }
+            if isAlarming { routeAlarmAudio(delayFirst: true) }
         }
         if monitoring { AlarmPlayer.shared.startKeepAlive() }
-        if isAlarming { beginNotificationRinging() }
+        if isAlarming { routeAlarmAudio() }
         applyIdleTimer()
     }
 

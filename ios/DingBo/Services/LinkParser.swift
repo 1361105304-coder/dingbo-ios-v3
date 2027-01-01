@@ -178,6 +178,13 @@ enum LinkParser {
         )
     }
 
+    /// Strict host check, used before native routing / short-link resolution.
+    static func isXiaohongshuURL(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased(), ["https", "http"].contains(url.scheme?.lowercased() ?? ""),
+              url.user == nil, url.password == nil else { return false }
+        return Platform.xiaohongshu.hosts.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
     /// 仅测试昵称解析（自检 / 单元测试用）
     static func nickname(from text: String) -> String? {
         extractNickname(from: text)

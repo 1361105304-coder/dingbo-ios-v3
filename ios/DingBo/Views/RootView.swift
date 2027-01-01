@@ -11,7 +11,7 @@ struct RootView: View {
 
             TabView(selection: $store.tab) {
                 HomeView()
-                    .tabItem { Label("盯播", systemImage: "eye.fill") }
+                    .tabItem { Label("盯播", systemImage: "waveform") }
                     .tag(AppTab.watch)
 
                 AppsView()

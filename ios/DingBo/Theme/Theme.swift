@@ -34,43 +34,43 @@ extension UIColor {
     }
 }
 
-/// 设计系统：简约科技风，主色参考支付宝蓝（#1677FF）
-/// 浅色：雾白底 + 纯白卡片 + 蓝色主按钮；深色：深空蓝黑 + 抬升卡片 + 亮蓝强调。
+/// 设计系统：品牌紫 #5140C7 + 薄荷绿状态色
+/// 浅色：雾白底 + 纯白卡片 + 紫色主按钮；深色：深紫黑 + 抬升卡片 + 淡紫强调。
 enum Palette {
     // 背景 / 卡片 / 输入框
-    static let bg = Color.adaptive(light: 0xF4F5F7, dark: 0x101318)
-    static let bgLift = Color.adaptive(light: 0xFFFFFF, dark: 0x121A28)
-    static let heroTop = Color.adaptive(light: 0xFFFFFF, dark: 0x152034)
-    static let heroBottom = Color.adaptive(light: 0xFFFFFF, dark: 0x0C1320)
-    static let cardTop = Color.adaptive(light: 0xFFFFFF, dark: 0x1A1E25)
-    static let cardBottom = Color.adaptive(light: 0xFFFFFF, dark: 0x1A1E25)
-    static let elevated = Color.adaptive(light: 0xFFFFFF, dark: 0x1A2436)
-    static let field = Color.adaptive(light: 0xF2F6FC, dark: 0x0A111C)
+    static let bg = Color.adaptive(light: 0xF5F4FA, dark: 0x171324)
+    static let bgLift = Color.adaptive(light: 0xFFFFFF, dark: 0x211A32)
+    static let heroTop = Color.adaptive(light: 0xFFFFFF, dark: 0x29213E)
+    static let heroBottom = Color.adaptive(light: 0xFFFFFF, dark: 0x171324)
+    static let cardTop = Color.adaptive(light: 0xFFFFFF, dark: 0x241D35)
+    static let cardBottom = Color.adaptive(light: 0xFFFFFF, dark: 0x241D35)
+    static let elevated = Color.adaptive(light: 0xFFFFFF, dark: 0x2D2541)
+    static let field = Color.adaptive(light: 0xF1EDF9, dark: 0x191428)
 
     // 细线与填充
-    static let stroke = Color.adaptive(light: 0x12335F, lightAlpha: 0.085, dark: 0xFFFFFF, darkAlpha: 0.08)
-    static let strokeStrong = Color.adaptive(light: 0x12335F, lightAlpha: 0.16, dark: 0xFFFFFF, darkAlpha: 0.16)
-    static let track = Color.adaptive(light: 0x12335F, lightAlpha: 0.08, dark: 0xFFFFFF, darkAlpha: 0.08)
-    static let fill = Color.adaptive(light: 0xEDF3FB, dark: 0xFFFFFF, darkAlpha: 0.06)
-    static let fillStrong = Color.adaptive(light: 0xE2ECF9, dark: 0xFFFFFF, darkAlpha: 0.11)
-    static let cardShadow = Color.adaptive(light: 0x194B8F, lightAlpha: 0.085, dark: 0x000000, darkAlpha: 0.4)
-    static let shadow = Color.adaptive(light: 0x194B8F, lightAlpha: 0.10, dark: 0x000000, darkAlpha: 0.45)
+    static let stroke = Color.adaptive(light: 0x5140C7, lightAlpha: 0.085, dark: 0xFFFFFF, darkAlpha: 0.08)
+    static let strokeStrong = Color.adaptive(light: 0x5140C7, lightAlpha: 0.16, dark: 0xFFFFFF, darkAlpha: 0.16)
+    static let track = Color.adaptive(light: 0x5140C7, lightAlpha: 0.08, dark: 0xFFFFFF, darkAlpha: 0.08)
+    static let fill = Color.adaptive(light: 0xEFEBFA, dark: 0xFFFFFF, darkAlpha: 0.06)
+    static let fillStrong = Color.adaptive(light: 0xE5DFF7, dark: 0xFFFFFF, darkAlpha: 0.11)
+    static let cardShadow = Color.adaptive(light: 0x5140C7, lightAlpha: 0.085, dark: 0x000000, darkAlpha: 0.4)
+    static let shadow = Color.adaptive(light: 0x5140C7, lightAlpha: 0.10, dark: 0x000000, darkAlpha: 0.45)
 
     // 文字
-    static let text = Color.adaptive(light: 0x0D1A2B, dark: 0xF4F5F7)
-    static let text2 = Color.adaptive(light: 0x5A6B80, dark: 0x9BA8BC)
-    static let text3 = Color.adaptive(light: 0x647185, dark: 0x9AA5B4)
+    static let text = Color.adaptive(light: 0x201A35, dark: 0xF5F4FA)
+    static let text2 = Color.adaptive(light: 0x625A76, dark: 0xC0B7D3)
+    static let text3 = Color.adaptive(light: 0x706880, dark: 0xADA3C3)
 
-    // 语义色（支付宝蓝 + 功能色）
-    static let accent = Color.adaptive(light: 0x2559E9, dark: 0x7396FF)
-    static let accentHi = Color.adaptive(light: 0x2559E9, dark: 0x74B4FF)
-    static let cyan = Color.adaptive(light: 0x00A6FF, dark: 0x3CC2FF)
+    // 语义色（品牌紫 + 功能色）
+    static let accent = Color.adaptive(light: 0x5140C7, dark: 0xA99AFF)
+    static let accentHi = Color.adaptive(light: 0x5140C7, dark: 0xB5A8FF)
+    static let cyan = Color.adaptive(light: 0x008968, dark: 0xA0F3D2)
     static let warning = Color.adaptive(light: 0xFF8A00, dark: 0xFFB04D)
-    static let success = Color.adaptive(light: 0x00B578, dark: 0x2BD3A0)
+    static let success = Color.adaptive(light: 0x008968, dark: 0xA0F3D2)
     static let danger = Color.adaptive(light: 0xFA2C19, dark: 0xFF6257)
 
     static let accentGradient = LinearGradient(
-        colors: [Color.adaptive(light: 0x2559E9, dark: 0x7396FF), Color.adaptive(light: 0x2559E9, dark: 0x2559E9)],
+        colors: [Color.adaptive(light: 0x5140C7, dark: 0xA99AFF), Color.adaptive(light: 0x5140C7, dark: 0x5140C7)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
@@ -244,7 +244,7 @@ struct FilledButton: View {
                     .opacity(disabled ? 0.35 : 1)
             )
             .shadow(
-                color: disabled ? .clear : Color.adaptive(light: 0x2559E9, lightAlpha: 0.26, dark: 0x2559E9, darkAlpha: 0.4),
+                color: disabled ? .clear : Color.adaptive(light: 0x5140C7, lightAlpha: 0.26, dark: 0x5140C7, darkAlpha: 0.4),
                 radius: 18,
                 y: 8
             )

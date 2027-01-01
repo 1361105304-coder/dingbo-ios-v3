@@ -60,7 +60,7 @@ struct SelfTestView: View {
     // MARK: - 顶部说明
 
     private var intro: some View {
-        Text("选一张直播画面截图（比如下播那一刻），看看盯播会不会判定为下播。也可以用下面的文字测试直接模拟 OCR 结果。")
+        Text("选一张截图，测试是否识别到「直播已结束」。只识别文字，不匹配固定画面。")
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(Palette.text2)
             .fixedSize(horizontal: false, vertical: true)
@@ -107,7 +107,7 @@ struct SelfTestView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "photo.stack")
                                 .font(.system(size: 14, weight: .bold))
-                            Text("用样例图")
+                            Text("参考样图")
                                 .font(.system(size: 14.5, weight: .bold))
                         }
                         .foregroundStyle(Palette.text)
@@ -328,11 +328,11 @@ struct SelfTestView: View {
         guard let url = Bundle.main.url(forResource: "sample_ended", withExtension: "png"),
               let data = try? Data(contentsOf: url),
               let image = UIImage(data: data) else {
-            errorText = "缺少内置样例图"
+            errorText = "缺少内置参考样图"
             return
         }
         previewImage = image
-        imageSource = "内置样例 · 抖音下播页"
+        imageSource = "内置参考样图"
         runOCR(on: image)
     }
 
