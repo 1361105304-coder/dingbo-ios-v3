@@ -829,7 +829,7 @@ final class AppStore: ObservableObject {
             }
             guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
             self?.showBanner("该链接暂不支持原生直达，正在打开网页")
-            UIApplication.shared.open(url)
+            _ = await UIApplication.shared.open(url)
         }
     }
 
