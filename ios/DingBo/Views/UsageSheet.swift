@@ -41,17 +41,17 @@ struct UsageSheet: View {
                                 HStack(alignment: .top, spacing: 12) {
                                     ZStack {
                                         Circle()
-                                            .fill(Palette.sunset)
+                                            .fill(Palette.accentGradient)
                                             .frame(width: 32, height: 32)
                                         Text(step.number)
                                             .font(.system(size: 14, weight: .heavy, design: .rounded))
-                                            .foregroundStyle(Color(hex: 0x1B0F06))
+                                            .foregroundStyle(.white)
                                     }
                                     VStack(alignment: .leading, spacing: 4) {
                                         HStack(spacing: 6) {
                                             Image(systemName: step.icon)
                                                 .font(.system(size: 12, weight: .bold))
-                                                .foregroundStyle(Palette.amber)
+                                                .foregroundStyle(Palette.accent)
                                             Text(step.title)
                                                 .font(.system(size: 15.5, weight: .heavy))
                                                 .foregroundStyle(Palette.text)
@@ -65,7 +65,7 @@ struct UsageSheet: View {
                                 }
                                 .padding(.vertical, 11)
                                 if index < steps.count - 1 {
-                                    Divider().overlay(Color.white.opacity(0.06))
+                                    Divider().overlay(Palette.stroke)
                                 }
                             }
                         }
@@ -88,7 +88,7 @@ struct UsageSheet: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.vertical, 11)
                                 if index < faqs.count - 1 {
-                                    Divider().overlay(Color.white.opacity(0.06))
+                                    Divider().overlay(Palette.stroke)
                                 }
                             }
                         }
@@ -107,10 +107,9 @@ struct UsageSheet: View {
                         dismiss()
                     }
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.amber)
+                    .foregroundStyle(Palette.accent)
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }

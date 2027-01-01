@@ -43,7 +43,7 @@ struct LogSheet: View {
                                 .padding(.vertical, 9)
 
                                 if log.id != store.logs.last?.id {
-                                    Divider().overlay(Color.white.opacity(0.06))
+                                    Divider().overlay(Palette.stroke)
                                 }
                             }
                         }
@@ -71,10 +71,9 @@ struct LogSheet: View {
                         dismiss()
                     }
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.amber)
+                    .foregroundStyle(Palette.accent)
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }

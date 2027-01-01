@@ -6,9 +6,36 @@ enum AppTab: Hashable {
     case settings
 }
 
+/// 外观模式：默认跟随系统，也可强制浅色 / 深色
+enum ThemeMode: String, Codable, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.stars.fill"
+        }
+    }
+}
+
 enum Ringtone: String, Codable, CaseIterable, Identifiable {
     case pulse
     case siren
+    case system
+    case custom
 
     var id: String { rawValue }
 
@@ -16,6 +43,8 @@ enum Ringtone: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .pulse: return "脉冲铃声"
         case .siren: return "警笛铃声"
+        case .system: return "系统默认"
+        case .custom: return "自定义"
         }
     }
 
@@ -23,6 +52,8 @@ enum Ringtone: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .pulse: return "清脆三连音，由缓到急"
         case .siren: return "高低双音警报，穿透力强"
+        case .system: return "使用系统默认提醒音（iOS 不开放来电铃声）"
+        case .custom: return "从「文件」里选一段音频（m4a / mp3 / wav 等）"
         }
     }
 
@@ -30,7 +61,12 @@ enum Ringtone: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .pulse: return "alarm_pulse"
         case .siren: return "alarm_siren"
+        case .system, .custom: return ""
         }
+    }
+
+    var isBuiltInFile: Bool {
+        self == .pulse || self == .siren
     }
 }
 
@@ -78,5 +114,6 @@ enum AppConfig {
     static let build = "3"
     static let settingsKey = "dingbo.settings.v3"
     static let roomsKey = "dingbo.rooms.v3"
-    static let didOnboardKey = "dingbo.didOnboard.v3"
+    static let themeKey = "dingbo.themeMode.v3"
+    static let customRingtoneKey = "dingbo.customRingtoneName.v3"
 }

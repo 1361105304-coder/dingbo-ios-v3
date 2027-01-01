@@ -6,7 +6,7 @@ enum Platform: String, Codable, CaseIterable, Identifiable {
     case kuaishou
     case xiaohongshu
     case taobao
-    case tmall
+    case channels
     case bilibili
 
     var id: String { rawValue }
@@ -17,7 +17,7 @@ enum Platform: String, Codable, CaseIterable, Identifiable {
         case .kuaishou: return "快手"
         case .xiaohongshu: return "小红书"
         case .taobao: return "淘宝"
-        case .tmall: return "天猫"
+        case .channels: return "视频号"
         case .bilibili: return "哔哩哔哩"
         }
     }
@@ -29,7 +29,7 @@ enum Platform: String, Codable, CaseIterable, Identifiable {
         case .kuaishou: return "快"
         case .xiaohongshu: return "红"
         case .taobao: return "淘"
-        case .tmall: return "天"
+        case .channels: return "视"
         case .bilibili: return "哔"
         }
     }
@@ -41,7 +41,7 @@ enum Platform: String, Codable, CaseIterable, Identifiable {
         case .kuaishou: return "kwai://"
         case .xiaohongshu: return "xhsdiscover://"
         case .taobao: return "taobao://"
-        case .tmall: return "tmall://"
+        case .channels: return "weixin://"
         case .bilibili: return "bilibili://"
         }
     }
@@ -53,7 +53,7 @@ enum Platform: String, Codable, CaseIterable, Identifiable {
         case .kuaishou: return "快手"
         case .xiaohongshu: return "小红书"
         case .taobao: return "淘宝"
-        case .tmall: return "天猫"
+        case .channels: return "微信"
         case .bilibili: return "哔哩哔哩"
         }
     }
@@ -70,7 +70,7 @@ enum Platform: String, Codable, CaseIterable, Identifiable {
         case .kuaishou: return ["kuaishou.com", "gifshow.com", "chenzhongtech.com", "kwai.com"]
         case .xiaohongshu: return ["xiaohongshu.com", "xhslink.com"]
         case .taobao: return ["taobao.com", "tb.cn"]
-        case .tmall: return ["tmall.com", "tmall.hk"]
+        case .channels: return ["weixin.qq.com"]
         case .bilibili: return ["bilibili.com", "b23.tv", "bili2233.cn"]
         }
     }
@@ -81,7 +81,7 @@ enum Platform: String, Codable, CaseIterable, Identifiable {
         case .kuaishou: return ["快手"]
         case .xiaohongshu: return ["小红书"]
         case .taobao: return ["淘宝"]
-        case .tmall: return ["天猫"]
+        case .channels: return ["视频号", "微信视频号"]
         case .bilibili: return ["哔哩哔哩", "B站", "bilibili"]
         }
     }
@@ -133,7 +133,7 @@ enum LinkParser {
     )
 
     private static let bareURLRegex = try! NSRegularExpression(
-        pattern: #"(?:[A-Za-z0-9-]+\.)*(?:douyin\.com|kuaishou\.com|gifshow\.com|xiaohongshu\.com|xhslink\.com|taobao\.com|tb\.cn|tmall\.com|tmall\.hk|bilibili\.com|b23\.tv)/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%\-]*"#,
+        pattern: #"(?:[A-Za-z0-9-]+\.)*(?:douyin\.com|kuaishou\.com|gifshow\.com|xiaohongshu\.com|xhslink\.com|taobao\.com|tb\.cn|weixin\.qq\.com|bilibili\.com|b23\.tv)/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%\-]*"#,
         options: [.caseInsensitive]
     )
 
@@ -153,7 +153,7 @@ enum LinkParser {
     }
 
     private static let nicknameBlacklist: Set<String> = [
-        "抖音", "快手", "小红书", "淘宝", "天猫", "哔哩哔哩", "bilibili", "B站",
+        "抖音", "快手", "小红书", "淘宝", "视频号", "微信", "哔哩哔哩", "bilibili", "B站",
         "直播", "直播间", "直播中", "直播回放", "回放", "分享", "视频", "主播", "TA", "ta",
         "新的直播", "一场直播", "精彩直播", "预约", "提前预约", "多人想看",
     ]
@@ -207,13 +207,12 @@ enum LinkParser {
     }
 
     private static func detectPlatform(host: String, text: String) -> Platform? {
-        // 天猫的域名也包含 tmall，需先于淘宝判断
-        for platform in [Platform.tmall, .taobao, .xiaohongshu, .kuaishou, .bilibili, .douyin] {
+        for platform in [Platform.channels, .taobao, .xiaohongshu, .kuaishou, .bilibili, .douyin] {
             for domain in platform.hosts where host == domain || host.hasSuffix("." + domain) {
                 return platform
             }
         }
-        for platform in [Platform.tmall, .taobao, .xiaohongshu, .kuaishou, .bilibili, .douyin] {
+        for platform in [Platform.channels, .taobao, .xiaohongshu, .kuaishou, .bilibili, .douyin] {
             if platform.keywords.contains(where: { text.localizedCaseInsensitiveContains($0) }) {
                 return platform
             }
@@ -222,14 +221,18 @@ enum LinkParser {
     }
 
     private static func extractRoomCode(from url: URL) -> String? {
+        // 优先取查询参数里的房间号（如视频号 /?roomid=123）
+        if let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems {
+            for item in items {
+                let name = item.name.lowercased()
+                if name.contains("room") || name == "id" || name == "eid" || name == "streamid" {
+                    if let value = item.value, !value.isEmpty, value.count <= 28 { return value }
+                }
+            }
+        }
         let comps = url.pathComponents.filter { $0 != "/" && !$0.isEmpty && $0 != "index.html" }
         if let last = comps.last, last.count <= 28, last.rangeOfCharacter(from: .letters.union(.decimalDigits)) != nil {
             return last
-        }
-        if let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems {
-            for item in items where item.name.lowercased().contains("room") || item.name.lowercased() == "id" {
-                if let value = item.value, !value.isEmpty { return String(value.prefix(28)) }
-            }
         }
         return nil
     }

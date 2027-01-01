@@ -1,0 +1,127 @@
+# 盯播 3.0 · iOS
+
+直播结束，叫醒你。
+
+用 iOS 系统屏幕广播拿到直播间画面 → 本机 Vision 文字识别 → **优先看屏幕顶部的「直播已结束」大字横幅** → 稳定命中后循环响铃 + 振动 + 通知 + 全屏闹钟。
+
+- 界面重做：深色「守夜」风格，7 张高保真预览见 [`preview/index.html`](preview/index.html)（浏览器直接打开）
+- 识别重写：`Shared/DetectionEngine.swift`，纯逻辑可跑测试
+- 版本：3.0.0（Build 3）· 最低 iOS 17 · 仅 iPhone 竖屏
+
+---
+
+## 为什么重写识别
+
+旧版（2.0）必须先 OCR 到「N 人看过 / 观看了直播」才算见过直播，之后才允许触发下播；而抖音下播页的「直播已结束」在**屏幕顶部**、字号最大，其他信号又小又容易被弹幕干扰。结果就是：进房时主播刚好下播、或从头到尾没读到「直播中」，旧版永远不提醒。
+
+3.0 的判定改成两档：
+
+| 信号 | 条件 | 复核门槛（默认设置：2 次 / 2 秒） |
+|---|---|---|
+| **强信号** `strongEnded` | 下播文案出现在**顶部 26% 横幅区**、字高 ≥ 屏高 1.8%、整行 ≤ 24 字 | 连续 2 次 且 持续 2 秒（跟随设置） |
+| **普通信号** `ended` | 画面其他地方出现下播文案（整屏兜底） | 3 次 且 持续 3.5 秒（多复核 1 次、多等 1.5 秒） |
+| 直播中 `live` | `1.2万人看过 / 观看了直播 / 正在看…` | 仅用于状态展示与开播提示 |
+| 未开播 `notLive` | `N 人想看` | 撤销正在进行的复核 |
+
+要点：
+
+1. **不再要求先看到直播中**——用户点「开始盯播」即布防，进房时页面已经是结束页也会提醒。
+2. **评论区不误报**：含「吗 / ？ / 没 / 什么时候 / 是不是…」的句子不当作下播；整屏拼接兜底会处理 OCR 把「直播已结 / 束了」拆成两行的情况。
+3. **「1人看过」+「直播已结束」同在时**，下播优先；「多人想看」不会撤销已命中的结束横幅。
+4. 复核期间画面持续读不到字超过阈值（所需时长 + 2.5 秒）自动撤销复核；`N 人想看` 也会撤销。
+
+规则与状态机在 `ios/Shared/DetectionEngine.swift`，`ios/Tests/main.swift` 有 40+ 条断言，CI 用 `swiftc` 直接编译运行，不依赖模拟器（`swiftc Shared/DetectionEngine.swift DingBo/Services/LinkParser.swift Tests/main.swift -o /tmp/check && /tmp/check`）。
+
+---
+
+## 新界面
+
+- **设计语言**：深空黑底 + 暖橙渐变（`#FFC56B → #FF6B5B`）只给「正在盯 / 行动按钮」，状态色区分：布防=琥珀、直播中=珊瑚、复核=紫、已下播=红。
+- **首页只有四件事**：守夜圆环（状态 / 计时 / 扫描次数）→ 开始或停止 → 打开直播间 → 最近盯过。安卓遗留的「悬浮窗已开 / 选择本机 App / 最近信号长列表」全部移除。
+- **打开直播间**：粘贴整段分享文案或链接，自动识别平台和**主播昵称**，平台头像（抖音 / 快手 / 小红书 / 淘宝 / 天猫 / 哔哩哔哩）作为列表头像；`【…的直播间】`、`XX正在直播`、`【X的直播】` 等格式都能解析；解析不到昵称才退回房间短码。
+- **最近盯过**：头像 + 昵称 + 平台 + 上次打开时间，支持打开、修改备注、复制链接、移除、查看全部。
+- **本机应用**：2 列卡片，检测是否安装（URL Scheme + `LSApplicationQueriesSchemes`），未安装跳 App Store 搜索。
+- **设置**：下播提醒（循环响铃 / 双铃声试听 / 振动 / 全屏闹钟）+ 识别（确认次数 1–5、确认时长 0–8 秒、开播确认提醒、保持屏幕常亮）+ 工具（识别自检、测试下播提醒、清空记录等）。
+- **全屏下播提醒**：红橙渐变 + 呼吸光环 + 响铃计时 + 超大「停止响铃」，停止后自动结束本轮盯播。
+- **识别自检**：相册选图（PhotosPicker）/ 内置样例图 / 输入文字模拟 OCR，给出判定、命中位置、顶部文字与全部识别文字；只判定不响铃、不存图。
+- **App 图标**、**双铃声**（脉冲铃声 / 警笛铃声）、**静音保活音频**、**自检样例图** 都由 `tools/gen_assets.py` 生成。
+
+旧版「系统来电」文案在 iOS 上不存在，已换成真实的内置铃声试听。
+
+---
+
+## 架构
+
+```
+DingBo.app
+ ├── Shared/（App 与扩展共用，纯 Foundation / Vision）
+ │   ├── DetectionEngine.swift   OCRLine / DetectionRules / WatchEngine 状态机
+ │   ├── OcrEngine.swift         Vision 文字识别，返回带位置的 OCRLine
+ │   └── DarwinBus.swift         Darwin 通知总线（负载 base64 JSON，不依赖 App Group）
+ └── PlugIns/DingBoBroadcast.appex
+     └── BroadcastSampleHandler.swift  约 0.9s 一帧 → 缩到 1080 → OCR → 状态机 → 回传
+```
+
+宿主 `AppStore` 收到事件后更新界面、记录日志、触发提醒；切到直播 App 后靠循环播放 `silence.wav`（`.playback` + `.mixWithOthers`）保活；确认下播时切换为 `.playback` 播放铃声（静音键下也响）+ 每秒振动 + `timeSensitive` 本地通知。前台由 `AlarmView` 全屏展示，后台点通知回到 App 即见全屏提醒。
+
+事件字段（`BusEvent`）：`t`（ready / cfgReq / scan / live / ended / stopped / paused / resumed / cfg / stop）、`phase`、`label`、`snippet`、`matched`、`zone`（top / full）、`scans`、`hits`、`need`、`count`、`seconds`。
+
+### 文件索引
+
+| 路径 | 内容 |
+|---|---|
+| `ios/project.yml` | XcodeGen 工程：`DingBo` + `DingBoBroadcast` 两个 target |
+| `ios/Shared/*` | 识别规则、状态机、Vision OCR、进程间总线 |
+| `ios/DingBoBroadcast/*` | 屏幕广播扩展 |
+| `ios/DingBo/State/AppStore.swift` | 宿主状态机：扩展事件、提醒、链接、历史、设置 |
+| `ios/DingBo/Services/LinkParser.swift` | 链接 / 昵称解析、平台定义、RoomLink |
+| `ios/DingBo/Services/AlarmPlayer.swift` | 后台保活、循环铃声、振动、试听 |
+| `ios/DingBo/Views/*` | 首页、本机应用、设置、自检、识别记录、使用说明、全屏闹钟 |
+| `ios/DingBo/Theme/Theme.swift` | 颜色、卡片、按钮、开关 / 步进行等设计系统 |
+| `ios/DingBo/Resources/*` | `alarm_pulse.wav` `alarm_siren.wav` `silence.wav` `sample_ended.png` |
+| `ios/Tests/main.swift` | 识别规则 + 状态机 + 链接解析自检 |
+| `tools/gen_assets.py` | 重新生成图标 / 铃声 / 样例图 |
+| `preview/index.html` | 7 屏高保真 UI 预览（自包含，无外链） |
+
+---
+
+## 构建与安装
+
+推送 `main` 即触发 GitHub Actions（`.github/workflows/build-ipa.yml`，`macos-15` + Xcode 26）：
+
+1. `swiftc` 跑引擎与链接解析自检（失败直接停止）
+2. `xcodegen generate` → `xcodebuild build`（无签名，Release，iphoneos）
+3. 打包 `DingBo-3.0.0-unsigned.ipa` 并上传 artifact
+
+本仓库最近一次成功构建的 IPA 同时放在 `dist/DingBo-3.0.0-unsigned.ipa`。
+
+安装：Windows 用 Sideloadly + 自己的 Apple ID 自签后装到 iPhone（或在 Mac 用 Xcode 打开 `ios/DingBo.xcodeproj` 选个人团队真机运行）。免费账号 7 天过期，重新签名即可；本 App 数据都在本机 UserDefaults，重新签名覆盖安装不丢设置与最近链接。
+
+> Bundle ID 沿用 `com.example.dingbo` / `com.example.dingbo.broadcast`，会直接覆盖旧版 2.0。设置与历史改用 `v3` 键名，旧数据不会串。想与旧版共存，把 `project.yml` 里两个 Bundle ID 和 `AppConfig.broadcastExtensionID`、`Config/DingBo-Info.plist` 的 scheme 一起改掉即可。
+
+---
+
+## 怎么用
+
+1. 粘贴分享文案 → 识别平台和主播昵称 → 点「用抖音打开」进入直播间（或在「本机应用」里直接打开 App 手动进房）。
+2. 确认画面已经播出 → 回到盯播点「我已进房，开始盯播」→ 系统弹窗选「盯播」→「开始直播」。弹窗没出来可展开「用系统按钮启动」。
+3. 切回直播 App，保持亮屏。首页圆环显示「盯播中 / 直播中 / 复核中 / 已下播」；复核到确认后响铃 + 振动 + 通知。
+4. 点「我知道了，停止响铃」后自动结束屏幕广播。首次使用建议先到「自检」用内置样例图或相册截图试一次。
+
+---
+
+## 已知限制（iOS 系统约束）
+
+1. 每次盯播都要手动确认系统屏幕广播；停止录屏或锁屏后检测结束。
+2. 没有跨 App 悬浮窗；离开 App 后状态在通知、灵动岛录屏计时里。
+3. 响铃音量 = 媒体音量，App 无法替用户调大；静音键不影响。
+4. 「全屏闹钟」只在 App 处于前台时显示；在直播 App 里是响铃 + 振动 + 通知，点通知回到全屏提醒。
+5. 竖屏识别对位置最敏感；横屏直播帧只走整屏兜底规则。
+6. 自签（免费 Apple ID）7 天过期，过期后重新签名安装即可。
+
+---
+
+## 版本
+
+- **3.0.0**（Build 3）— 2027-01-01：全新 SwiftUI 界面（深色守夜风格）、顶部横幅优先 + 整屏兜底的识别引擎、不再依赖先看到直播中、主播昵称解析与头像列表、本机应用卡片、双铃声与试听、全屏闹钟重做、识别自检重做、新 App 图标。
+- 2.0.0 — 旧版：ReplayKit + Vision OCR 首版，安卓风格界面。

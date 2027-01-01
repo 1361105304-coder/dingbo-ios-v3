@@ -47,11 +47,10 @@ struct SelfTestView: View {
                         dismiss()
                     }
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.amber)
+                    .foregroundStyle(Palette.accent)
                 }
             }
         }
-        .preferredColorScheme(.dark)
         .onChange(of: pickerItem) { _, newItem in
             guard let newItem else { return }
             loadPhotosItem(newItem)
@@ -71,7 +70,7 @@ struct SelfTestView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "lock.shield.fill")
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Palette.mint)
+                .foregroundStyle(Palette.success)
             Text("自检只做识别与判定：不会响铃、不保存图片，也不会上传任何内容。")
                 .font(.system(size: 12))
                 .foregroundStyle(Palette.text3)
@@ -98,7 +97,7 @@ struct SelfTestView: View {
                         .foregroundStyle(Palette.text)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.08)))
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.fill))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.stroke, lineWidth: 1))
                     }
 
@@ -114,7 +113,7 @@ struct SelfTestView: View {
                         .foregroundStyle(Palette.text)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.08)))
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.fill))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.stroke, lineWidth: 1))
                     }
                     .buttonStyle(PressScaleStyle())
@@ -136,7 +135,7 @@ struct SelfTestView: View {
                 if loading {
                     HStack(spacing: 8) {
                         ProgressView()
-                            .tint(Palette.amber)
+                            .tint(Palette.accent)
                         Text("正在识别画面文字…")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Palette.text2)
@@ -148,7 +147,7 @@ struct SelfTestView: View {
                 if let errorText {
                     Text(errorText)
                         .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Palette.amber)
+                        .foregroundStyle(Palette.accent)
                 }
             }
             .glassCard()
@@ -191,7 +190,7 @@ struct SelfTestView: View {
                     .autocorrectionDisabled()
                     .frame(height: 82)
                     .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(hex: 0x0A0C12)))
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.field))
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.stroke, lineWidth: 1))
 
                 OutlineButton(title: "测试这段文字", systemImage: "text.magnifyingglass", height: 46) {
@@ -224,11 +223,11 @@ struct SelfTestView: View {
     private func badgeInfo(for verdict: Verdict) -> (title: String, symbol: String, color: Color) {
         switch verdict.kind {
         case .strongEnded:
-            return ("会提醒 · 顶部横幅强信号", "bell.badge.fill", Palette.amber)
+            return ("会提醒 · 顶部横幅强信号", "bell.badge.fill", Palette.accent)
         case .ended:
-            return ("会提醒 · 整屏兜底信号", "bell.fill", Palette.violet)
+            return ("会提醒 · 整屏兜底信号", "bell.fill", Palette.warning)
         case .live:
-            return ("不会提醒 · 看到直播画面", "dot.radiowaves.left.and.right", Palette.mint)
+            return ("不会提醒 · 看到直播画面", "dot.radiowaves.left.and.right", Palette.success)
         case .notLive:
             return ("不会提醒 · 未开播 / 预约页", "clock", Palette.text2)
         case .unclear:

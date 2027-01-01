@@ -8,8 +8,7 @@ struct DingBoApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
-                .tint(Palette.amber)
+                .tint(Palette.accent)
         }
     }
 }

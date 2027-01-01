@@ -18,6 +18,17 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// 外观模式：默认跟随系统
+    @Published var themeMode: ThemeMode {
+        didSet {
+            guard themeMode != oldValue else { return }
+            UserDefaults.standard.set(themeMode.rawValue, forKey: AppConfig.themeKey)
+        }
+    }
+
+    /// 自定义铃声的文件名（保存在 App Support 里）
+    @Published private(set) var customRingtoneName: String?
+
     /// 最近一次粘贴 / 输入的分享文案
     @Published var draft: String = ""
     /// 最近打开过的直播间
@@ -81,6 +92,12 @@ final class AppStore: ObservableObject {
             rooms = saved
         }
         activeRoomID = rooms.first?.id
+        themeMode = ThemeMode(rawValue: UserDefaults.standard.string(forKey: AppConfig.themeKey) ?? "") ?? .system
+        customRingtoneName = UserDefaults.standard.string(forKey: AppConfig.customRingtoneKey)
+        // 自定义铃声文件丢失时回退到内置铃声
+        if settings.ringtone == .custom && RingtoneStore.customURL == nil {
+            settings.ringtone = .pulse
+        }
         startBus()
     }
 
@@ -351,12 +368,10 @@ final class AppStore: ObservableObject {
         LinkParser.parse(draft)
     }
 
-    /// 当前盯的直播间
+    /// 当前盯的直播间：只认「用链接打开过」的那一个；手动进房时没有主播昵称
     var activeRoom: RoomLink? {
-        if let id = activeRoomID, let room = rooms.first(where: { $0.id == id }) {
-            return room
-        }
-        return rooms.first
+        guard let id = activeRoomID else { return nil }
+        return rooms.first(where: { $0.id == id })
     }
 
     /// 粘贴板里如果有内容，填入输入框
@@ -371,10 +386,11 @@ final class AppStore: ObservableObject {
         draft = ""
     }
 
-    /// 取昵称：优先用从文案里解析到的，否则回查历史记录
-    func nickname(for parsed: ParsedLink) -> String? {
-        if let name = parsed.nickname, !name.isEmpty { return name }
-        return rooms.first(where: { $0.urlString == parsed.urlString })?.nickname
+    /// 用链接打开过之后才有主播昵称：只回查历史记录，不提前展示解析结果
+    func openedNickname(for parsed: ParsedLink) -> String? {
+        guard let room = rooms.first(where: { $0.urlString == parsed.urlString }) else { return nil }
+        guard let name = room.nickname, !name.isEmpty else { return nil }
+        return name
     }
 
     /// 用已识别的链接打开直播 App
@@ -466,11 +482,36 @@ final class AppStore: ObservableObject {
     }
 
     func openApp(_ platform: Platform) {
+        // 从「本机应用」手动进房：不沿用上一个链接带来的主播昵称
+        activeRoomID = nil
         if let url = URL(string: platform.schemeURL), UIApplication.shared.canOpenURL(url) {
             UIApplication.shared.open(url)
         } else if let store = platform.storeURL {
             UIApplication.shared.open(store)
         }
+    }
+
+    // MARK: - 自定义铃声
+
+    /// 从「文件」里选的音频：复制到 App Support 并设为当前铃声
+    func importCustomRingtone(from url: URL) {
+        do {
+            let name = try RingtoneStore.save(from: url)
+            customRingtoneName = name
+            settings.ringtone = .custom
+            showBanner("已设为自定义铃声：\(name)")
+        } catch {
+            showBanner("无法使用这个音频：\(error.localizedDescription)")
+        }
+    }
+
+    func clearCustomRingtone() {
+        RingtoneStore.clear()
+        customRingtoneName = nil
+        if settings.ringtone == .custom {
+            settings.ringtone = .pulse
+        }
+        showBanner("已清除自定义铃声")
     }
 
     private func openURL(_ string: String) {

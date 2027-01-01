@@ -1,6 +1,7 @@
 import SwiftUI
+import UIKit
 
-// MARK: - 色彩
+// MARK: - 动态色彩（跟随浅色 / 深色）
 
 extension Color {
     init(hex: UInt32, alpha: Double = 1) {
@@ -9,47 +10,90 @@ extension Color {
         let b = Double(hex & 0xFF) / 255
         self.init(.sRGB, red: r, green: g, blue: b, opacity: alpha)
     }
+
+    /// 随系统浅色 / 深色自动切换的颜色
+    static func adaptive(light: UInt32, lightAlpha: Double = 1,
+                         dark: UInt32, darkAlpha: Double = 1) -> Color {
+        Color(uiColor: UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(rgb: dark, alpha: darkAlpha)
+            }
+            return UIColor(rgb: light, alpha: lightAlpha)
+        })
+    }
 }
 
+extension UIColor {
+    convenience init(rgb: UInt32, alpha: Double = 1) {
+        self.init(
+            red: CGFloat((rgb >> 16) & 0xFF) / 255,
+            green: CGFloat((rgb >> 8) & 0xFF) / 255,
+            blue: CGFloat(rgb & 0xFF) / 255,
+            alpha: CGFloat(alpha)
+        )
+    }
+}
+
+/// 设计系统：简约科技风，主色参考支付宝蓝（#1677FF）
+/// 浅色：雾白底 + 纯白卡片 + 蓝色主按钮；深色：深空蓝黑 + 抬升卡片 + 亮蓝强调。
 enum Palette {
-    static let bg = Color(hex: 0x07080C)
-    static let bgLift = Color(hex: 0x11131C)
-    static let cardTop = Color.white.opacity(0.075)
-    static let cardBottom = Color.white.opacity(0.038)
-    static let stroke = Color.white.opacity(0.085)
-    static let strokeStrong = Color.white.opacity(0.16)
+    // 背景 / 卡片 / 输入框
+    static let bg = Color.adaptive(light: 0xF2F5FA, dark: 0x080C14)
+    static let bgLift = Color.adaptive(light: 0xFFFFFF, dark: 0x121A28)
+    static let heroTop = Color.adaptive(light: 0xFFFFFF, dark: 0x152034)
+    static let heroBottom = Color.adaptive(light: 0xF6F9FF, dark: 0x0C1320)
+    static let cardTop = Color.adaptive(light: 0xFFFFFF, dark: 0x172130)
+    static let cardBottom = Color.adaptive(light: 0xFFFFFF, dark: 0x101724)
+    static let elevated = Color.adaptive(light: 0xFFFFFF, dark: 0x1A2436)
+    static let field = Color.adaptive(light: 0xF2F6FC, dark: 0x0A111C)
 
-    static let text = Color(hex: 0xF5F6FA)
-    static let text2 = Color(hex: 0x9AA1B2)
-    static let text3 = Color(hex: 0x636B7C)
+    // 细线与填充
+    static let stroke = Color.adaptive(light: 0x12335F, lightAlpha: 0.085, dark: 0xFFFFFF, darkAlpha: 0.08)
+    static let strokeStrong = Color.adaptive(light: 0x12335F, lightAlpha: 0.16, dark: 0xFFFFFF, darkAlpha: 0.16)
+    static let track = Color.adaptive(light: 0x12335F, lightAlpha: 0.08, dark: 0xFFFFFF, darkAlpha: 0.08)
+    static let fill = Color.adaptive(light: 0xEDF3FB, dark: 0xFFFFFF, darkAlpha: 0.06)
+    static let fillStrong = Color.adaptive(light: 0xE2ECF9, dark: 0xFFFFFF, darkAlpha: 0.11)
+    static let cardShadow = Color.adaptive(light: 0x194B8F, lightAlpha: 0.085, dark: 0x000000, darkAlpha: 0.4)
+    static let shadow = Color.adaptive(light: 0x194B8F, lightAlpha: 0.10, dark: 0x000000, darkAlpha: 0.45)
 
-    static let amber = Color(hex: 0xFFB45C)
-    static let coral = Color(hex: 0xFF6B5B)
-    static let red = Color(hex: 0xFF453A)
-    static let violet = Color(hex: 0x9387FF)
-    static let mint = Color(hex: 0x4FE0B0)
+    // 文字
+    static let text = Color.adaptive(light: 0x0D1A2B, dark: 0xF2F5FA)
+    static let text2 = Color.adaptive(light: 0x5A6B80, dark: 0x9BA8BC)
+    static let text3 = Color.adaptive(light: 0x91A0B4, dark: 0x64718A)
 
-    static let sunset = LinearGradient(
-        colors: [Color(hex: 0xFFC56B), Color(hex: 0xFF6B5B)],
+    // 语义色（支付宝蓝 + 功能色）
+    static let accent = Color.adaptive(light: 0x1677FF, dark: 0x4A96FF)
+    static let accentHi = Color.adaptive(light: 0x3D98FF, dark: 0x74B4FF)
+    static let cyan = Color.adaptive(light: 0x00A6FF, dark: 0x3CC2FF)
+    static let warning = Color.adaptive(light: 0xFF8A00, dark: 0xFFB04D)
+    static let success = Color.adaptive(light: 0x00B578, dark: 0x2BD3A0)
+    static let danger = Color.adaptive(light: 0xFA2C19, dark: 0xFF6257)
+
+    static let accentGradient = LinearGradient(
+        colors: [Color.adaptive(light: 0x3D98FF, dark: 0x4A96FF), Color.adaptive(light: 0x146EF5, dark: 0x146EF5)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
-    static let sunsetFlat = Color(hex: 0xFF8E5C)
-    static let violetGradient = LinearGradient(
-        colors: [Color(hex: 0x9B8FFF), Color(hex: 0x6C63FF)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+}
+
+extension ThemeMode {
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
 }
 
 extension Platform {
     var colors: [Color] {
         switch self {
-        case .douyin: return [Color(hex: 0x2C3040), Color(hex: 0x0B0C12)]
-        case .kuaishou: return [Color(hex: 0xFF7A2F), Color(hex: 0xF04300)]
+        case .douyin: return [Color(hex: 0x2E3444), Color(hex: 0x0B0D13)]
+        case .kuaishou: return [Color(hex: 0xFF8A3D), Color(hex: 0xF24B00)]
         case .xiaohongshu: return [Color(hex: 0xFF5A78), Color(hex: 0xE41E46)]
         case .taobao: return [Color(hex: 0xFF9838), Color(hex: 0xFF5000)]
-        case .tmall: return [Color(hex: 0xFF4D5E), Color(hex: 0xC2000F)]
+        case .channels: return [Color(hex: 0x2BD67B), Color(hex: 0x07A85A)]
         case .bilibili: return [Color(hex: 0xFF9DBB), Color(hex: 0xF25E8D)]
         }
     }
@@ -59,10 +103,10 @@ extension WatchPhase {
     var accent: Color {
         switch self {
         case .idle: return Palette.text3
-        case .armed: return Palette.amber
-        case .live: return Palette.coral
-        case .reviewing: return Palette.violet
-        case .ended: return Palette.red
+        case .armed: return Palette.accent
+        case .live: return Palette.cyan
+        case .reviewing: return Palette.warning
+        case .ended: return Palette.danger
         }
     }
 
@@ -91,19 +135,19 @@ extension LogEntry.Kind {
     var color: Color {
         switch self {
         case .info: return Palette.text2
-        case .live: return Palette.coral
-        case .review: return Palette.violet
-        case .ended: return Palette.red
-        case .warning: return Palette.amber
+        case .live: return Palette.cyan
+        case .review: return Palette.warning
+        case .ended: return Palette.danger
+        case .warning: return Palette.warning
         }
     }
 }
 
 // MARK: - 通用组件
 
-/// 半透明玻璃卡片
+/// 简约卡片：自适应底色 + 细描边 + 轻投影
 struct GlassCardModifier: ViewModifier {
-    var radius: CGFloat = 26
+    var radius: CGFloat = 24
     var padding: CGFloat = 18
 
     func body(content: Content) -> some View {
@@ -119,6 +163,7 @@ struct GlassCardModifier: ViewModifier {
                             endPoint: .bottomTrailing
                         )
                     )
+                    .shadow(color: Palette.cardShadow, radius: 22, x: 0, y: 10)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -128,12 +173,12 @@ struct GlassCardModifier: ViewModifier {
 }
 
 extension View {
-    func glassCard(radius: CGFloat = 26, padding: CGFloat = 18) -> some View {
+    func glassCard(radius: CGFloat = 24, padding: CGFloat = 18) -> some View {
         modifier(GlassCardModifier(radius: radius, padding: padding))
     }
 }
 
-/// 页面背景：深空底色 + 两团环境光
+/// 页面背景：底色 + 两团很淡的蓝 / 青环境光（浅色更淡，深色稍亮）
 struct AppBackdrop: View {
     var body: some View {
         GeometryReader { geo in
@@ -142,25 +187,31 @@ struct AppBackdrop: View {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [Color(hex: 0xFF8A4C).opacity(0.16), Color.clear],
+                            colors: [
+                                Color.adaptive(light: 0x1677FF, lightAlpha: 0.09, dark: 0x2F8BFF, darkAlpha: 0.22),
+                                Color.clear,
+                            ],
                             center: .center,
                             startRadius: 0,
-                            endRadius: geo.size.width * 0.7
+                            endRadius: geo.size.width * 0.72
                         )
                     )
                     .frame(width: geo.size.width * 1.5, height: geo.size.width * 1.5)
-                    .position(x: geo.size.width * 0.05, y: -geo.size.width * 0.1)
+                    .position(x: geo.size.width * 0.05, y: -geo.size.width * 0.12)
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [Color(hex: 0x6C63FF).opacity(0.14), Color.clear],
+                            colors: [
+                                Color.adaptive(light: 0x00A6FF, lightAlpha: 0.07, dark: 0x00A6FF, darkAlpha: 0.13),
+                                Color.clear,
+                            ],
                             center: .center,
                             startRadius: 0,
-                            endRadius: geo.size.width * 0.65
+                            endRadius: geo.size.width * 0.62
                         )
                     )
-                    .frame(width: geo.size.width * 1.4, height: geo.size.width * 1.4)
-                    .position(x: geo.size.width * 1.0, y: geo.size.height * 0.72)
+                    .frame(width: geo.size.width * 1.35, height: geo.size.width * 1.35)
+                    .position(x: geo.size.width * 1.02, y: geo.size.height * 0.7)
             }
         }
         .ignoresSafeArea()
@@ -192,16 +243,16 @@ struct PlatformAvatar: View {
                     .font(.system(size: size * 0.44, weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
             )
-            .shadow(color: platform.colors.last?.opacity(0.35) ?? .clear, radius: size * 0.18, y: size * 0.08)
+            .shadow(color: Color.black.opacity(0.16), radius: size * 0.14, y: size * 0.06)
     }
 }
 
-/// 主按钮（暖色渐变）
+/// 主按钮（支付宝蓝渐变 + 白字）
 struct FilledButton: View {
     let title: String
     var systemImage: String? = nil
-    var gradient: LinearGradient = Palette.sunset
-    var foreground: Color = Color(hex: 0x1B0F06)
+    var gradient: LinearGradient = Palette.accentGradient
+    var foreground: Color = .white
     var height: CGFloat = 56
     var disabled: Bool = false
     let action: () -> Void
@@ -214,24 +265,28 @@ struct FilledButton: View {
                         .font(.system(size: 15, weight: .heavy))
                 }
                 Text(title)
-                    .font(.system(size: 16.5, weight: .heavy))
+                    .font(.system(size: 16.5, weight: .bold))
             }
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .background(
-                RoundedRectangle(cornerRadius: height * 0.34, style: .continuous)
+                RoundedRectangle(cornerRadius: height * 0.32, style: .continuous)
                     .fill(gradient)
                     .opacity(disabled ? 0.35 : 1)
             )
-            .shadow(color: disabled ? .clear : Color(hex: 0xFF7A55).opacity(0.28), radius: 18, y: 8)
+            .shadow(
+                color: disabled ? .clear : Color.adaptive(light: 0x1677FF, lightAlpha: 0.26, dark: 0x1677FF, darkAlpha: 0.4),
+                radius: 18,
+                y: 8
+            )
         }
         .buttonStyle(PressScaleStyle())
         .disabled(disabled)
     }
 }
 
-/// 描边按钮
+/// 描边次按钮
 struct OutlineButton: View {
     let title: String
     var systemImage: String? = nil
@@ -253,12 +308,12 @@ struct OutlineButton: View {
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .background(
-                RoundedRectangle(cornerRadius: height * 0.34, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
+                RoundedRectangle(cornerRadius: height * 0.32, style: .continuous)
+                    .fill(Palette.fill)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: height * 0.34, style: .continuous)
-                    .strokeBorder(tint.opacity(0.32), lineWidth: 1)
+                RoundedRectangle(cornerRadius: height * 0.32, style: .continuous)
+                    .strokeBorder(tint.opacity(0.22), lineWidth: 1)
             )
         }
         .buttonStyle(PressScaleStyle())
@@ -292,7 +347,7 @@ struct TagPill: View {
         .foregroundStyle(color)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(Capsule().fill(color.opacity(0.13)))
+        .background(Capsule().fill(color.opacity(0.12)))
     }
 }
 
@@ -304,7 +359,7 @@ struct SectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.system(size: 19, weight: .heavy))
+                .font(.system(size: 18, weight: .heavy))
                 .foregroundStyle(Palette.text)
             Spacer()
             if let trailing {
@@ -339,7 +394,7 @@ struct ToggleRow: View {
             Spacer(minLength: 8)
             Toggle("", isOn: isOn)
                 .labelsHidden()
-                .tint(Color(hex: 0xFF8A55))
+                .tint(Palette.accent)
         }
         .padding(.vertical, 11)
     }
@@ -383,9 +438,9 @@ struct StepperRow: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .heavy))
-                .foregroundStyle(enabled ? Palette.text : Palette.text3.opacity(0.5))
+                .foregroundStyle(enabled ? Palette.accent : Palette.text3.opacity(0.5))
                 .frame(width: 32, height: 32)
-                .background(Circle().fill(Color.white.opacity(enabled ? 0.10 : 0.04)))
+                .background(Circle().fill(enabled ? Palette.accent.opacity(0.12) : Palette.fill))
         }
         .buttonStyle(PressScaleStyle())
         .disabled(!enabled)

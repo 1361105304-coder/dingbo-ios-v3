@@ -21,14 +21,14 @@ struct RootView: View {
                     .tabItem { Label("设置", systemImage: "slider.horizontal.3") }
                     .tag(AppTab.settings)
             }
-            .tint(Palette.amber)
+            .tint(Palette.accent)
 
             // 顶部轻提示
             if let banner = store.banner {
                 VStack {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Palette.mint)
+                            .foregroundStyle(Palette.success)
                         Text(banner)
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(Palette.text)
@@ -37,7 +37,7 @@ struct RootView: View {
                     .padding(.vertical, 11)
                     .background(
                         Capsule()
-                            .fill(Color(hex: 0x1B1E29))
+                            .fill(Palette.elevated)
                             .overlay(Capsule().strokeBorder(Palette.stroke, lineWidth: 1))
                     )
                     .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
@@ -70,7 +70,7 @@ struct RootView: View {
                         } label: {
                             Text("停止响铃")
                                 .font(.system(size: 13, weight: .heavy))
-                                .foregroundStyle(Palette.red)
+                                .foregroundStyle(Palette.danger)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(Capsule().fill(.white))
@@ -83,12 +83,12 @@ struct RootView: View {
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(hex: 0xE0372C), Color(hex: 0xB3191A)],
+                                    colors: [Color(hex: 0xE5382B), Color(hex: 0xB81C14)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
                             )
-                            .shadow(color: Palette.red.opacity(0.35), radius: 20, y: 10)
+                            .shadow(color: Palette.danger.opacity(0.35), radius: 20, y: 10)
                     )
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
@@ -97,6 +97,7 @@ struct RootView: View {
                 .zIndex(50)
             }
         }
+        .preferredColorScheme(store.themeMode.colorScheme)
         .animation(.easeInOut(duration: 0.22), value: store.banner)
         .animation(.easeInOut(duration: 0.22), value: store.isAlarming)
         .sheet(isPresented: $store.showSelfTest) {

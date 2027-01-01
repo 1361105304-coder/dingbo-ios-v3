@@ -23,12 +23,13 @@ struct HomeView: View {
     private var header: some View {
         HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12.5, style: .continuous)
-                    .fill(Palette.sunset)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Palette.accentGradient)
                     .frame(width: 40, height: 40)
+                    .shadow(color: Palette.accent.opacity(0.28), radius: 12, y: 5)
                 Image(systemName: "dot.radiowaves.left.and.right")
                     .font(.system(size: 17, weight: .heavy))
-                    .foregroundStyle(Color(hex: 0x1B0F06))
+                    .foregroundStyle(.white)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text("盯播")
@@ -48,11 +49,11 @@ struct HomeView: View {
                     Text("自检")
                         .font(.system(size: 13, weight: .bold))
                 }
-                .foregroundStyle(Palette.text)
+                .foregroundStyle(Palette.accent)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 9)
-                .background(Capsule().fill(Color.white.opacity(0.07)))
-                .overlay(Capsule().strokeBorder(Palette.stroke, lineWidth: 1))
+                .background(Capsule().fill(Palette.accent.opacity(0.10)))
+                .overlay(Capsule().strokeBorder(Palette.accent.opacity(0.18), lineWidth: 1))
             }
             .buttonStyle(PressScaleStyle())
         }
@@ -87,7 +88,7 @@ struct HomeView: View {
         .foregroundStyle(Palette.text2)
         .padding(.horizontal, 13)
         .padding(.vertical, 9)
-        .background(Capsule().fill(Color.white.opacity(0.05)))
+        .background(Capsule().fill(Palette.fill))
         .overlay(Capsule().strokeBorder(Palette.stroke, lineWidth: 1))
     }
 }
@@ -102,10 +103,10 @@ struct WatchHeroCard: View {
 
     private var signalInfo: (text: String, color: Color) {
         if phase == .reviewing {
-            return ("复核中：已命中 \(store.hits)/\(store.need) 次，稳定后立即响铃", Palette.violet)
+            return ("复核中：已命中 \(store.hits)/\(store.need) 次，稳定后立即响铃", Palette.warning)
         }
         if phase == .ended {
-            return ("已确认下播", Palette.red)
+            return ("已确认下播", Palette.danger)
         }
         if !store.lastMatched.isEmpty {
             let zone = store.lastZone == "top" ? "顶部横幅" : "整屏识别"
@@ -132,10 +133,10 @@ struct WatchHeroCard: View {
         .padding(20)
         .background(
             ZStack {
-                RoundedRectangle(cornerRadius: 34, style: .continuous)
+                RoundedRectangle(cornerRadius: 32, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [Color(hex: 0x1B1E2B), Color(hex: 0x0C0E15)],
+                            colors: [Palette.heroTop, Palette.heroBottom],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -143,7 +144,7 @@ struct WatchHeroCard: View {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [phase.accent.opacity(phase == .idle ? 0.06 : 0.24), Color.clear],
+                            colors: [phase.accent.opacity(phase == .idle ? 0.05 : 0.13), Color.clear],
                             center: .center,
                             startRadius: 0,
                             endRadius: 180
@@ -153,15 +154,16 @@ struct WatchHeroCard: View {
                     .blur(radius: 12)
                     .offset(y: 14)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+            .shadow(color: Palette.shadow, radius: 26, x: 0, y: 14)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 34, style: .continuous)
+            RoundedRectangle(cornerRadius: 32, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            phase.accent.opacity(phase == .idle ? 0.22 : 0.6),
-                            Color.white.opacity(0.05),
+                            phase.accent.opacity(phase == .idle ? 0.20 : 0.5),
+                            Palette.stroke,
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -169,7 +171,6 @@ struct WatchHeroCard: View {
                     lineWidth: 1
                 )
         )
-        .shadow(color: Color.black.opacity(0.35), radius: 24, y: 14)
     }
 
     private var topRow: some View {
@@ -185,7 +186,7 @@ struct WatchHeroCard: View {
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
-            .background(Capsule().fill(phase.accent.opacity(phase == .idle ? 0.08 : 0.14)))
+            .background(Capsule().fill(phase.accent.opacity(phase == .idle ? 0.08 : 0.12)))
 
             Spacer()
 
@@ -194,7 +195,7 @@ struct WatchHeroCard: View {
                     Image(systemName: "viewfinder")
                         .font(.system(size: 11, weight: .bold))
                     Text("已扫描 \(store.scans) 次")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 }
                 .foregroundStyle(Palette.text3)
             } else {
@@ -227,7 +228,7 @@ struct WatchHeroCard: View {
                 Image(systemName: "link")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Palette.text3)
-                Text("还没选直播间 · 在下方粘贴分享链接")
+                Text("还没选定直播间 · 用链接打开后显示主播")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Palette.text2)
                     .lineLimit(1)
@@ -237,8 +238,8 @@ struct WatchHeroCard: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.white.opacity(0.045))
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(Palette.fill)
         )
     }
 
@@ -247,7 +248,7 @@ struct WatchHeroCard: View {
         if store.monitoring {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
-                    OutlineButton(title: "停止", systemImage: "stop.fill", tint: Palette.text.opacity(0.92), height: 54) {
+                    OutlineButton(title: "停止", systemImage: "stop.fill", tint: Palette.text, height: 54) {
                         store.stopMonitoring()
                     }
                     .frame(width: 112)
@@ -281,7 +282,7 @@ struct WatchHeroCard: View {
                 } label: {
                     Text(showSystemPicker ? "收起系统按钮" : "弹窗没出来？用系统按钮启动")
                         .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(Palette.text2)
+                        .foregroundStyle(Palette.accent)
                         .underline()
                 }
                 .buttonStyle(.plain)
@@ -311,9 +312,9 @@ struct WatchDial: View {
 
     private var speed: Double {
         switch phase {
-        case .armed: return 26
-        case .live: return 48
-        case .reviewing: return 150
+        case .armed: return 24
+        case .live: return 44
+        case .reviewing: return 140
         case .idle, .ended: return 0
         }
     }
@@ -321,7 +322,7 @@ struct WatchDial: View {
     private var subtitle: String {
         switch phase {
         case .idle: return "进房后点下方按钮"
-        case .armed: return "已布防，等待下播信号"
+        case .armed: return "已布防，等待「直播已结束」"
         case .live: return "画面正常，盯着下播"
         case .reviewing: return "命中 \(hits)/\(need) · 正在复核"
         case .ended: return "检测到「直播已结束」"
@@ -333,16 +334,19 @@ struct WatchDial: View {
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [Color.white.opacity(0.055), Color.white.opacity(0.0)],
+                        colors: [
+                            phase == .idle ? Palette.track.opacity(0.7) : phase.accent.opacity(0.09),
+                            Color.clear,
+                        ],
                         center: .center,
-                        startRadius: 30,
+                        startRadius: 26,
                         endRadius: 118
                     )
                 )
                 .frame(width: 236, height: 236)
 
             Circle()
-                .stroke(Color.white.opacity(0.07), lineWidth: 11)
+                .stroke(Palette.track, lineWidth: 11)
                 .frame(width: 214, height: 214)
 
             if phase != .idle && speed > 0 {
@@ -350,7 +354,7 @@ struct WatchDial: View {
                     let t = context.date.timeIntervalSinceReferenceDate
                     let angle = (t * speed).truncatingRemainder(dividingBy: 360)
                     Circle()
-                        .trim(from: 0, to: phase == .reviewing ? 0.28 : 0.36)
+                        .trim(from: 0, to: phase == .reviewing ? 0.26 : 0.34)
                         .stroke(
                             AngularGradient(
                                 gradient: Gradient(colors: [
@@ -370,7 +374,7 @@ struct WatchDial: View {
 
             if phase == .ended {
                 Circle()
-                    .stroke(Palette.red.opacity(0.6), lineWidth: 11)
+                    .stroke(Palette.danger.opacity(0.75), lineWidth: 11)
                     .frame(width: 214, height: 214)
             }
 
@@ -383,10 +387,10 @@ struct WatchDial: View {
                     .foregroundStyle(Palette.text)
                 Text(subtitle)
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(phase == .idle ? Palette.text3 : phase.accent.opacity(0.95))
+                    .foregroundStyle(phase == .idle ? Palette.text3 : phase.accent)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.horizontal, 18)
+                    .minimumScaleFactor(0.75)
+                    .padding(.horizontal, 16)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text(timerText(now: context.date))
                         .font(.system(size: 12, weight: .bold, design: .monospaced))

@@ -173,8 +173,14 @@ do {
     expect(p?.urlString == "https://v.douyin.com/abcDEF/", "裸域名应补全 https")
 }
 do {
-    let p = LinkParser.parse("https://detail.tmall.com/item.htm?id=1")
-    expect(p?.platform == .tmall, "天猫域名应识别为天猫（不是淘宝）")
+    let p = LinkParser.parse("微信视频号直播：小雅正在直播 https://channels.weixin.qq.com/web/pages/live?roomid=123")
+    expect(p?.platform == .channels, "视频号链接应识别为视频号，实际 \(p?.platform.rawValue ?? "nil")")
+    expect(p?.nickname == "小雅", "视频号文案应解析出主播昵称，实际 \(p?.nickname ?? "nil")")
+}
+do {
+    let p = LinkParser.parse("https://channels.weixin.qq.com/web/pages/live?roomid=888")
+    expect(p?.platform == .channels, "channels.weixin.qq.com 应识别为视频号")
+    expect(p?.roomCode == "888", "应能从链接查询参数提取房间号，实际 \(p?.roomCode ?? "nil")")
 }
 expect(LinkParser.parse("https://example.com/abc") == nil, "非直播平台链接应返回 nil")
 expect(LinkParser.parse("随便一段没有链接的文字") == nil, "没有链接应返回 nil")

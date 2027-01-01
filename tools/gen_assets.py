@@ -45,54 +45,68 @@ def soft_glow(size, center, radius, color, alpha, blur):
 
 
 def make_icon():
+    """简约科技风 · 支付宝蓝 App 图标"""
     S = 1024
-    base = vertical_gradient((S, S), 0x1B2036, 0x07080C).convert("RGBA")
+    base = vertical_gradient((S, S), 0x3592FF, 0x0B5BE6).convert("RGBA")
 
-    base = Image.alpha_composite(base, soft_glow((S, S), (720, 250), 280, hex_rgb(0xFF9A4C), 150, 170))
-    base = Image.alpha_composite(base, soft_glow((S, S), (230, 840), 260, hex_rgb(0x6C63FF), 120, 180))
+    # 左上柔光 + 右下青色氛围光
+    base = Image.alpha_composite(base, soft_glow((S, S), (250, 190), 320, (255, 255, 255), 95, 190))
+    base = Image.alpha_composite(base, soft_glow((S, S), (860, 880), 300, (92, 224, 255), 95, 190))
 
-    # 广播波纹（同心圆弧）
+    # 细网格（科技感）
+    grid = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(grid)
+    for v in range(0, S + 1, 128):
+        gd.line([(v, 0), (v, S)], fill=(255, 255, 255, 16), width=2)
+        gd.line([(0, v), (S, v)], fill=(255, 255, 255, 16), width=2)
+    base = Image.alpha_composite(base, grid)
+
+    # 同心广播弧线
     ring = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     rd = ImageDraw.Draw(ring)
-    cx, cy = S // 2, S // 2 + 8
-    specs = [(392, 14, 255, 150, 70), (318, 16, 255, 180, 100), (244, 18, 255, 200, 130)]
-    for r, width, col_r, col_g, col_b in specs:
-        rd.arc([cx - r, cy - r, cx + r, cy + r], start=-40, end=220, fill=(col_r, col_g, col_b, 70), width=width)
-        rd.arc([cx - r, cy - r, cx + r, cy + r], start=-40, end=20, fill=(col_r, col_g, col_b, 150), width=width)
+    cx, cy = S // 2, S // 2
+    for radius, width, alpha in [(356, 16, 58), (292, 18, 86), (228, 20, 118)]:
+        rd.arc([cx - radius, cy - radius, cx + radius, cy + radius], start=-52, end=232,
+               fill=(255, 255, 255, alpha), width=width)
+        rd.arc([cx - radius, cy - radius, cx + radius, cy + radius], start=-52, end=-10,
+               fill=(255, 255, 255, min(255, alpha + 90)), width=width)
     base = Image.alpha_composite(base, ring)
 
-    # 中心暖色圆 + 字
+    # 中心白色圆 + 字形
     disc = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     dd = ImageDraw.Draw(disc)
-    dd.ellipse([cx - 188, cy - 188, cx + 188, cy + 188], fill=(255, 180, 92, 30))
-    dd.ellipse([cx - 188, cy - 188, cx + 188, cy + 188], outline=(255, 190, 110, 150), width=6)
+    dd.ellipse([cx - 196, cy - 196, cx + 196, cy + 196], fill=(255, 255, 255, 26))
+    dd.ellipse([cx - 196, cy - 196, cx + 196, cy + 196], outline=(255, 255, 255, 150), width=6)
     base = Image.alpha_composite(base, disc)
 
-    font = ImageFont.truetype(FONT_BOLD, 300)
+    font = ImageFont.truetype(FONT_BOLD, 292)
     mask = Image.new("L", (S, S), 0)
     md = ImageDraw.Draw(mask)
     bbox = md.textbbox((0, 0), "盯", font=font)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
     tx = (S - tw) // 2 - bbox[0]
-    ty = (S - th) // 2 - bbox[1] - 6
+    ty = (S - th) // 2 - bbox[1] - 4
     md.text((tx, ty), "盯", font=font, fill=255)
 
-    grad = vertical_gradient((S, S), 0xFFD27A, 0xFF6B57).convert("RGBA")
-    # 给字加一点暖色外发光
-    glow_mask = mask.filter(ImageFilter.GaussianBlur(26))
-    glow = Image.new("RGBA", (S, S), (255, 130, 80, 0))
-    glow.putalpha(glow_mask.point(lambda v: int(v * 0.55)))
-    base = Image.alpha_composite(base, glow)
+    # 字的柔和投影
+    shadow_mask = mask.filter(ImageFilter.GaussianBlur(16))
+    shadow = Image.new("RGBA", (S, S), (5, 42, 120, 0))
+    shadow.putalpha(shadow_mask.point(lambda v: int(v * 0.55)))
+    shadow = shadow.transform((S, S), Image.AFFINE, (1, 0, 0, 0, 1, -10), resample=Image.BICUBIC)
+    shadow.putalpha(shadow_mask.point(lambda v: int(v * 0.5)))
+    base = Image.alpha_composite(base, shadow)
 
+    glyph_grad = vertical_gradient((S, S), 0xFFFFFF, 0xE3F1FF).convert("RGBA")
     glyph = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    glyph.paste(grad, (0, 0), mask)
+    glyph.paste(glyph_grad, (0, 0), mask)
     base = Image.alpha_composite(base, glyph)
 
-    # 右下角直播红点
+    # 右下角信号点
     dot = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ddp = ImageDraw.Draw(dot)
-    ddp.ellipse([752, 742, 824, 814], fill=(255, 69, 58, 255))
-    ddp.ellipse([752, 742, 824, 814], outline=(255, 255, 255, 220), width=8)
+    dp = ImageDraw.Draw(dot)
+    dx, dy = 748, 752
+    dp.ellipse([dx - 58, dy - 58, dx + 58, dy + 58], outline=(255, 255, 255, 90), width=6)
+    dp.ellipse([dx - 34, dy - 34, dx + 34, dy + 34], fill=(255, 255, 255, 245))
     base = Image.alpha_composite(base, dot)
 
     out = base.convert("RGB")

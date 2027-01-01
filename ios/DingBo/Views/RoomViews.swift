@@ -41,12 +41,12 @@ struct RoomInputCard: View {
                 .padding(.vertical, 6)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color(hex: 0x0A0C12))
+                        .fill(Palette.field)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(
-                            focused ? Palette.amber.opacity(0.55) : Palette.stroke,
+                            focused ? Palette.accent.opacity(0.55) : Palette.stroke,
                             lineWidth: focused ? 1.4 : 1
                         )
                 )
@@ -79,7 +79,7 @@ struct RoomInputCard: View {
                         .foregroundStyle(Palette.text)
                         .padding(.horizontal, 13)
                         .padding(.vertical, 9)
-                        .background(Capsule().fill(Color.white.opacity(0.09)))
+                        .background(Capsule().fill(Palette.fillStrong))
                         .overlay(Capsule().strokeBorder(Palette.stroke, lineWidth: 1))
                     }
                     .buttonStyle(PressScaleStyle())
@@ -89,8 +89,6 @@ struct RoomInputCard: View {
                     FilledButton(
                         title: "用\(parsed.platform.name)打开",
                         systemImage: "arrow.up.right.square.fill",
-                        gradient: Palette.violetGradient,
-                        foreground: .white,
                         height: 52
                     ) {
                         focused = false
@@ -104,9 +102,9 @@ struct RoomInputCard: View {
                             .font(.system(size: 12.5, weight: .medium))
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .foregroundStyle(Palette.amber)
+                    .foregroundStyle(Palette.accent)
                 } else {
-                    Text("支持抖音、快手、小红书、淘宝、天猫、哔哩哔哩的直播间链接或分享文案")
+                    Text("支持抖音、快手、小红书、淘宝、视频号、哔哩哔哩的直播间链接或分享文案")
                         .font(.system(size: 12))
                         .foregroundStyle(Palette.text3)
                         .fixedSize(horizontal: false, vertical: true)
@@ -136,9 +134,9 @@ struct RoomInputCard: View {
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text("已识别 · 点下方按钮打开")
+                    Text(chipSubtitle(parsed))
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Palette.mint)
+                        .foregroundStyle(chipSubtitleColor(parsed))
                         .lineLimit(1)
                 }
             }
@@ -150,11 +148,27 @@ struct RoomInputCard: View {
         }
     }
 
+    /// 打开前只显示平台；用链接打开过（历史里有记录）才展示主播昵称
+    private func isOpened(_ parsed: ParsedLink) -> Bool {
+        store.rooms.contains(where: { $0.urlString == parsed.urlString })
+    }
+
     private func chipTitle(_ parsed: ParsedLink) -> String {
-        if let name = store.nickname(for: parsed), !name.isEmpty {
+        if let name = store.openedNickname(for: parsed), !name.isEmpty {
             return "\(parsed.platform.name) · \(name)"
         }
         return parsed.platform.name
+    }
+
+    private func chipSubtitle(_ parsed: ParsedLink) -> String {
+        if isOpened(parsed) {
+            return store.openedNickname(for: parsed) == nil ? "已识别 · 已打开过 · 点下方可再次打开" : "已识别 · 点下方按钮打开"
+        }
+        return "已识别 · 打开后显示主播昵称"
+    }
+
+    private func chipSubtitleColor(_ parsed: ParsedLink) -> Color {
+        isOpened(parsed) ? Palette.success : Palette.accent
     }
 }
 
@@ -187,7 +201,7 @@ struct RecentRoomsCard: View {
                         roomRow(room)
                         if room.id != shownRooms.last?.id {
                             Divider()
-                                .overlay(Color.white.opacity(0.06))
+                                .overlay(Palette.stroke)
                                 .padding(.leading, 62)
                         }
                     }
@@ -204,7 +218,7 @@ struct RecentRoomsCard: View {
                                 .font(.system(size: 10, weight: .heavy))
                         }
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Palette.amber)
+                        .foregroundStyle(Palette.accent)
                     }
                     .buttonStyle(.plain)
                     .padding(.leading, 6)
@@ -241,7 +255,7 @@ struct RecentRoomsCard: View {
         HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(Color.white.opacity(0.06))
+                    .fill(Palette.stroke)
                     .frame(width: 42, height: 42)
                 Image(systemName: "clock.arrow.circlepath")
                     .font(.system(size: 16, weight: .semibold))
@@ -289,7 +303,7 @@ struct RecentRoomsCard: View {
                     Spacer(minLength: 4)
                     if store.activeRoomID == room.id {
                         Circle()
-                            .fill(Palette.amber)
+                            .fill(Palette.accent)
                             .frame(width: 6, height: 6)
                     }
                 }
@@ -379,14 +393,14 @@ struct AllRoomsSheet: View {
                                         .font(.system(size: 13, weight: .semibold))
                                         .foregroundStyle(Palette.text3)
                                         .frame(width: 34, height: 34)
-                                        .background(Circle().fill(Color.white.opacity(0.05)))
+                                        .background(Circle().fill(Palette.fill))
                                 }
                                 .buttonStyle(.plain)
                             }
                             .padding(.vertical, 10)
 
                             if room.id != store.rooms.last?.id {
-                                Divider().overlay(Color.white.opacity(0.06))
+                                Divider().overlay(Palette.stroke)
                             }
                         }
                     }
@@ -404,10 +418,9 @@ struct AllRoomsSheet: View {
                         dismiss()
                     }
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.amber)
+                    .foregroundStyle(Palette.accent)
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }

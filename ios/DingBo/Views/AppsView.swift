@@ -44,11 +44,11 @@ struct AppsView: View {
         HStack(spacing: 11) {
             ZStack {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Palette.mint.opacity(0.14))
+                    .fill(Palette.success.opacity(0.14))
                     .frame(width: 36, height: 36)
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.mint)
+                    .foregroundStyle(Palette.success)
             }
             Text("识别全程在本机完成，不保存、不上传任何画面，只读取屏幕上的文字。")
                 .font(.system(size: 12.5, weight: .medium))
@@ -90,7 +90,7 @@ struct PlatformTile: View {
                         .font(.system(size: 12, weight: .heavy))
                         .foregroundStyle(installed ? Palette.text2 : Palette.text3)
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(Color.white.opacity(0.06)))
+                        .background(Circle().fill(Palette.fill))
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(platform.name)
@@ -98,11 +98,11 @@ struct PlatformTile: View {
                         .foregroundStyle(Palette.text)
                     HStack(spacing: 5) {
                         Circle()
-                            .fill(installed ? Palette.mint : Palette.text3.opacity(0.6))
+                            .fill(installed ? Palette.success : Palette.text3.opacity(0.6))
                             .frame(width: 5, height: 5)
                         Text(installed ? "已安装 · 点按打开" : "未安装 · 去商店")
                             .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(installed ? Palette.mint : Palette.text3)
+                            .foregroundStyle(installed ? Palette.success : Palette.text3)
                             .lineLimit(1)
                     }
                 }
