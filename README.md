@@ -7,7 +7,7 @@
 - 界面：简约科技风，配色参考支付宝蓝（`#1677FF`）；**浅色 / 深色 / 跟随系统** 三态，默认跟随系统
 - 8 屏高保真预览：[`preview/index.html`](preview/index.html)（浏览器打开，右上角可切浅色 / 深色 / 跟随系统）
 - 识别：`Shared/DetectionEngine.swift`，纯逻辑可跑测试
-- 版本：3.0.1（Build 4）· 最低 iOS 17 · 仅 iPhone 竖屏
+- 版本：3.0.2（Build 5）· 最低 iOS 17 · 仅 iPhone 竖屏
 
 ---
 
@@ -54,16 +54,36 @@
 
 ---
 
-## 开始盯播：引导与排障（3.0.1）
+## 跨进程通信：为什么之前「点了没反应 / 录屏停不掉」（3.0.2 根治）
 
-点「我已进房，开始盯播」后，底部会出现一张**等待引导卡**，直到收到屏幕广播扩展的 `ready` 事件才消失：
+**根因**：宿主和屏幕广播扩展之间靠 Darwin 通知通信，旧代码是「注册一个不带名字的观察者 + 把 base64 JSON 塞进通知名」。
+但 Core Foundation 文档写得很清楚：`CFNotificationCenterAddObserver` 的 `name` 参数**在 Darwin 通知中心下不能为 NULL**（传 nil 只会静默失败，一个回调都收不到）。
+所以从 2.0 起宿主就从未收到过扩展的任何事件：
 
-1. 应用会动态读取内嵌 `DingBoBroadcast.appex` 的真实 Bundle ID 作为 `RPSystemBroadcastPickerView.preferredExtension`（签名工具改了主包 Bundle ID 也能对上），尽量让系统弹窗只显示「盯播」；若在设置里点「屏幕识别诊断」可看到主 App / 扩展的 Bundle ID 与前缀是否匹配。
-2. 如果系统弹窗仍列出全部 App（例如 **抖音、ChatGPT、飞书**），必须在列表里**滑动找到并选中「盯播」**再点「开始直播」。默认选中别的 App 时，开始的是别人的录屏，盯播收不到画面——这就是之前「点了没反应」的原因；若误选了别的 App，请先到控制中心停止屏幕录制。
-3. 等待超过 4.5 秒没收到画面，引导卡会补充排查提示：重启手机；删除后重新安装（**Sideloadly 不要改 Bundle ID、不要勾选 Remove Extensions**）；装好后先打开一次盯播再点开始。
-4. 引导卡上有「重新打开系统弹窗」与「取消」，不用回首页重来；收到画面后卡片自动消失，首页显示「已扫描 N 次」。
+- 收不到 `ready` → 点「开始盯播」后一直停在「等待开始屏幕识别」；
+- 收不到 `scan / live / ended` → 不扫描、不提醒；
+- 扩展也收不到 `stop` → 即使界面/闹钟里点了停止，录屏也不会结束，状态栏一直红点（就是「还占用了手机录屏」）。
 
-> 扩展内嵌 `DingBoBroadcast.appex`，显示名已改为「盯播」，`NSExtensionPointIdentifier = com.apple.broadcast-services-upload`、`RPBroadcastProcessMode = RPBroadcastProcessModeSampleBuffer` 与 Xcode 26 模板一致。
+**3.0.2 的改法**：换成**固定名协议**——只使用双方预先约定的有限个通知名，负载不进通知名：
+
+| 方向 | 通知名 | 含义 |
+| --- | --- | --- |
+| 扩展 → 宿主 | `gdb3.ready` | 广播真正启动（宿主结束等待引导） |
+| | `gdb3.scan` | 完成一帧扫描（宿主靠条数计数） |
+| | `gdb3.live` | 确认看到直播画面 |
+| | `gdb3.rv.top` / `gdb3.rv.full` | 命中下播信号（顶部横幅 / 整屏兜底），每命中一次发一条 |
+| | `gdb3.rv.cancel` | 复核撤销 |
+| | `gdb3.end.top` / `gdb3.end.full` | 确认下播，**每 2 秒重发**直到宿主下达停止 |
+| | `gdb3.paused` / `gdb3.resumed` / `gdb3.stopped` | 暂停 / 恢复 / 结束 |
+| | `gdb3.cfgreq` | 扩展启动后请求宿主下发设置 |
+| 宿主 → 扩展 | `gdb3.cmd.stop` | 结束屏幕广播（止血 / 停止响铃后自动调用） |
+| | `gdb3.cfg.cnt.1…5` / `gdb3.cfg.sec.0…8` | 确认次数 / 确认时长（取值范围与设置页一致，扩展逐个注册） |
+
+宿主侧的阶段、扫描次数、命中次数由自己根据收到的事件还原（阶段文案与 `WatchEngine.statusLabel` 一致）；下播命中文本用固定文案「直播已结束」（关键词正则本来也只匹配这一族文案），所以界面上看到的内容与之前一致。
+
+**仍然保留的排障手段**：底部等待引导卡、「重新打开系统弹窗」、超过 4.5 秒的补充提示、设置 → 工具 → 屏幕识别诊断（主 App / 扩展 Bundle ID 与前缀是否匹配）。
+
+> 若系统「直播屏幕」弹窗里列了多个 App（抖音 / ChatGPT 等），仍需手动选中「盯播」再点「开始直播」——这是系统行为，`preferredExtension` 只是尽量替你预选。
 
 ---
 
@@ -74,7 +94,7 @@ DingBo.app
  ├── Shared/（App 与扩展共用，纯 Foundation / Vision）
  │   ├── DetectionEngine.swift   OCRLine / DetectionRules / WatchEngine 状态机
  │   ├── OcrEngine.swift         Vision 文字识别，返回带位置的 OCRLine
- │   └── DarwinBus.swift         Darwin 通知总线（负载 base64 JSON，不依赖 App Group）
+ │   └── DarwinBus.swift         Darwin 通知总线（固定名协议：事件名约定 + 宿主侧计数，不依赖 App Group）
  └── PlugIns/DingBoBroadcast.appex
      └── BroadcastSampleHandler.swift  约 0.9s 一帧 → 缩到 1080 → OCR → 状态机 → 回传
 ```
@@ -109,9 +129,9 @@ DingBo.app
 
 1. `swiftc` 跑引擎与链接解析自检（失败直接停止）
 2. `xcodegen generate` → `xcodebuild build`（无签名，Release，iphoneos）
-3. 打包 `DingBo-3.0.1-unsigned.ipa` 并上传 artifact
+3. 打包 `DingBo-3.0.2-unsigned.ipa` 并上传 artifact
 
-本仓库最近一次成功构建的 IPA 同时放在 `dist/DingBo-3.0.1-unsigned.ipa`。
+本仓库最近一次成功构建的 IPA 同时放在 `dist/DingBo-3.0.2-unsigned.ipa`。
 
 安装：Windows 用 Sideloadly + 自己的 Apple ID 自签后装到 iPhone（或在 Mac 用 Xcode 打开 `ios/DingBo.xcodeproj` 选个人团队真机运行）。免费账号 7 天过期，重新签名即可；本 App 数据都在本机 UserDefaults / Application Support，重新签名覆盖安装不丢设置、最近链接和自定义铃声。
 
@@ -135,7 +155,7 @@ DingBo.app
 3. 响铃音量 = 媒体音量，App 无法替用户调大；静音键不影响。
 4. 「全屏闹钟」只在 App 处于前台时显示；在直播 App 里是响铃 + 振动 + 通知，点通知回到全屏提醒。
 5. iOS 不开放系统来电铃声文件给第三方 App：通知使用系统默认来电铃声（`defaultRingtone`），App 内循环的是内置来电风格铃音；「自定义」可导入自己的音频（受系统文件选择器与音频解码支持限制，wav / caf / aiff 才能同时用于通知）。
-6. 系统「直播屏幕」选择器若列出多个 App，必须手动选中「盯播」；若列表里没有「盯播」，属于扩展未注册成功（签名 / 缓存问题），按上面「开始盯播：引导与排障」处理。
+6. 系统「直播屏幕」选择器若列出多个 App，必须手动选中「盯播」；若列表里没有「盯播」，属于扩展未注册成功（签名 / 缓存问题）：先看设置 → 工具 → 屏幕识别诊断，再重启手机或用 Sideloadly 重装（不要改 Bundle ID、不要勾选 Remove Extensions）。
 7. 竖屏识别对位置最敏感；横屏直播帧只走整屏兜底规则。
 8. 自签（免费 Apple ID）7 天过期，过期后重新签名安装即可。
 
@@ -143,6 +163,7 @@ DingBo.app
 
 ## 版本
 
-- **3.0.1**（Build 4）— 2027-01-01：修复「开始盯播没反应」——动态读取扩展 Bundle ID、等待引导遮罩、重新打开弹窗、设置里新增「屏幕识别诊断」；铃声改为**来电铃声（通知用系统默认来电铃声）/ 经典电话铃 / 警笛 / 自定义**；修复全屏提醒因装饰光晕撑开导致界面两侧被裁切；扩展显示名改为「盯播」。
+- **3.0.2**（Build 5）— 2027-01-01：**根治跨进程通信**——Darwin 通知改固定名协议（原先匿名观察者永远收不到回调），修复「一直停在等待开始」以及「停止后录屏还在占用」；扩展确认下播后每 2 秒重发提醒防止漏收；宿主收到画面可自动接管已在运行的扩展。
+- **3.0.1**（Build 4）— 2027-01-01：开始盯播时显示等待引导卡、动态匹配扩展 Bundle ID、设置里新增「屏幕识别诊断」；铃声改为**来电铃声（通知用系统默认来电铃声）/ 经典电话铃 / 警笛 / 自定义**；修复全屏提醒因装饰光晕撑开导致界面两侧被裁切；扩展显示名改为「盯播」。
 - **3.0.0**（Build 3）— 2027-01-01：SwiftUI 重写 + 引擎重写（顶部「直播已结束」横幅优先 + 整屏兜底、不再依赖先看到直播中）；**简约科技 / 支付宝蓝**、**浅色 / 深色 / 跟随系统**、天猫 → **视频号**、提醒改为**滑动停止**、**链接打开后才显示主播昵称**。
 - 2.0.0 — 旧版：ReplayKit + Vision OCR 首版，安卓风格界面。

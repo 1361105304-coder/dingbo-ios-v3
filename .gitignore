@@ -7,3 +7,4 @@ ios/*.ipa
 ios/build.log
 ios/DingBo.xcodeproj/
 ref/
+.workbuddy/
