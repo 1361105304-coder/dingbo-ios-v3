@@ -120,7 +120,7 @@ struct SettingsView: View {
             SectionHeader(title: "下播提醒")
             VStack(spacing: 0) {
                 ToggleRow(
-                    title: "系统响铃",
+                    title: "提醒响铃",
                     subtitle: "使用所选铃声",
                     isOn: $store.settings.ringEnabled
                 )
@@ -134,8 +134,8 @@ struct SettingsView: View {
                 )
                 divider
                 ToggleRow(
-                    title: "全屏优先提醒",
-                    subtitle: store.ringtone.isCustom && store.settings.ringEnabled ? "自定义铃声：后台通知 · 前台全屏" : "后台请求系统来电 · 前台滑动关闭",
+                    title: "全屏提醒",
+                    subtitle: "后台响铃优先 · App 内滑动关闭",
                     isOn: Binding(
                         get: { store.settings.fullScreenAlarm && store.settings.callStyleAlert },
                         set: { enabled in
@@ -146,7 +146,7 @@ struct SettingsView: View {
                         }
                     )
                 )
-                Text(store.ringtone.isCustom && store.settings.ringEnabled ? "系统来电仅支持内置倒影；自定义铃声使用后台有声通知。" : "iPhone 设置 → App → 电话 → 来电 → 全屏")
+                Text("其他 App 使用响铃与通知；系统来电仅作失败备用。")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Palette.text3)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -274,6 +274,10 @@ struct SettingsView: View {
                 divider
                 toolRow(icon: "bell.badge.fill", title: "测试下播提醒", detail: "响铃 / 振动 / 全屏提醒", tint: Palette.danger) {
                     store.testAlarm()
+                }
+                divider
+                toolRow(icon: "timer", title: store.backgroundTestPending ? "取消后台测试" : "后台提醒测试", detail: "5 秒后响铃", tint: Palette.accent) {
+                    store.testBackgroundAlarm()
                 }
                 divider
                 toolRow(icon: "waveform.path.ecg", title: "屏幕识别诊断", detail: "扩展 / Bundle ID", tint: Palette.success) {

@@ -16,7 +16,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// ring 为 false 时发送静默通知
-    func post(id: String, title: String, body: String, ring: Bool, timeSensitive: Bool = true, soundName: String = RingtoneChoice.reflection.fileName) {
+    func post(id: String, title: String, body: String, ring: Bool, timeSensitive: Bool = true, soundName: String = RingtoneChoice.reflection.fileName, completion: ((Error?) -> Void)? = nil) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -27,7 +27,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
             content.interruptionLevel = .timeSensitive
         }
         let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request)
+        UNUserNotificationCenter.current().add(request, withCompletionHandler: completion)
     }
 
     func cancel(id: String) {
