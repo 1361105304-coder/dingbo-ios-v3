@@ -170,8 +170,8 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
 
     private func snapshot(_ type: String) -> BusEvent {
         let analysis = engine.lastAnalysis
-        let snippet = String((analysis?.allText ?? "").prefix(72))
-        let matchedText = String((analysis?.verdict.matched ?? "").prefix(24))
+        let snippet = String((analysis?.allText ?? "").prefix(56))
+        let matchedText = String((analysis?.verdict.matched ?? "").prefix(18))
         return BusEvent(
             t: type,
             phase: engine.phase.rawValue,

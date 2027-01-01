@@ -37,7 +37,7 @@ jobs:
       - name: Engine self-check (pure Swift, no simulator needed)
         run: |
           set -o pipefail
-          swiftc Shared/DetectionEngine.swift Tests/main.swift -O -o /tmp/engine-check
+          swiftc Shared/DetectionEngine.swift DingBo/Services/LinkParser.swift Tests/main.swift -O -o /tmp/engine-check
           /tmp/engine-check
 
       - name: Install XcodeGen

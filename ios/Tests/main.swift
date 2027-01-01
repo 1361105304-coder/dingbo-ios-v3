@@ -140,5 +140,45 @@ let engine7 = WatchEngine()
 engine7.setConfig(EngineConfig(confirmCount: 99, confirmSeconds: -3))
 expect(engine7.config.confirmCount == 5 && engine7.config.confirmSeconds == 0, "配置应被钳制到合法范围")
 
+
+print("== 链接与昵称解析 ==")
+
+do {
+    let text = "7.62 复制打开抖音，看看【Bas Studio & 商艺社的直播间】 https://v.douyin.com/_rcstr0KySI/"
+    let p = LinkParser.parse(text)
+    expect(p?.platform == .douyin, "抖音分享文案应识别为抖音")
+    expect(p?.nickname == "Bas Studio & 商艺社", "应解析出主播昵称，实际 \(p?.nickname ?? "nil")")
+    expect(p?.urlString == "https://v.douyin.com/_rcstr0KySI/", "应提取完整链接，实际 \(p?.urlString ?? "nil")")
+    expect(p?.roomCode == "_rcstr0KySI", "应提取房间短码")
+}
+do {
+    let p = LinkParser.parse("快手直播：老王正在直播 https://v.kuaishou.com/abc123，快来看")
+    expect(p?.platform == .kuaishou, "快手链接应识别为快手")
+    expect(p?.nickname == "老王", "应解析出快手主播昵称，实际 \(p?.nickname ?? "nil")")
+}
+do {
+    let p = LinkParser.parse("来小红书看【雪千寻的直播】 http://xhslink.com/a/xyz")
+    expect(p?.platform == .xiaohongshu, "小红书链接应识别为小红书")
+    expect(p?.nickname == "雪千寻", "应解析出小红书昵称，实际 \(p?.nickname ?? "nil")")
+}
+do {
+    let p = LinkParser.parse("【直播中】 https://live.douyin.com/123456?enter_from=share")
+    expect(p?.platform == .douyin, "直播间链接应识别为抖音")
+    expect(p?.nickname == nil, "【直播中】不应被当作昵称，实际 \(p?.nickname ?? "nil")")
+    expect(p?.roomCode == "123456", "应提取房间号")
+}
+do {
+    let p = LinkParser.parse("v.douyin.com/abcDEF/")
+    expect(p?.platform == .douyin, "裸域名也应识别为抖音")
+    expect(p?.urlString == "https://v.douyin.com/abcDEF/", "裸域名应补全 https")
+}
+do {
+    let p = LinkParser.parse("https://detail.tmall.com/item.htm?id=1")
+    expect(p?.platform == .tmall, "天猫域名应识别为天猫（不是淘宝）")
+}
+expect(LinkParser.parse("https://example.com/abc") == nil, "非直播平台链接应返回 nil")
+expect(LinkParser.parse("随便一段没有链接的文字") == nil, "没有链接应返回 nil")
+expect(LinkParser.nickname(from: "【提前预约，锁定下场精彩直播~】") == nil, "带标点的活动文案不应被当作昵称")
+
 print(failures == 0 ? "ALL PASSED (\(checks) checks)" : "FAILED: \(failures)/\(checks)")
 exit(failures == 0 ? 0 : 1)

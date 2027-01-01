@@ -30,26 +30,26 @@
       radial-gradient(900px 620px at 96% 18%, rgba(108,99,255,.13), transparent 70%),
       #06070A;
     min-height: 100vh;
-    padding: 52px 26px 90px;
+    padding: 48px 16px 90px;
   }
   .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
   .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 
   /* ---------- page header ---------- */
-  .page { max-width: 1320px; margin: 0 auto; }
+  .page { max-width: 1360px; margin: 0 auto; }
   .page-head { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-bottom: 14px; }
   .appicon { width: 86px; height: 86px; border-radius: 21px; box-shadow: 0 20px 44px -12px rgba(255,110,80,.4), 0 0 0 1px rgba(255,255,255,.1); flex: none; }
   .pt-title { font-size: 44px; font-weight: 800; letter-spacing: .5px; line-height: 1.1; }
   .pt-title span { color: var(--amber); }
   .pt-sub { margin-top: 8px; font-size: 15px; color: var(--t2); letter-spacing: .2px; }
-  .pt-chips { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; max-width: 520px; justify-content: flex-end; }
+  .pt-chips { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; max-width: 640px; justify-content: flex-end; }
   .chip { padding: 8px 13px; border-radius: 999px; background: rgba(255,255,255,.055); border: 1px solid var(--stroke); font-size: 12.5px; font-weight: 600; color: var(--t2); white-space: nowrap; }
   .chip b { color: var(--text); font-weight: 700; }
   .page-note { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.07); display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; font-size: 12.5px; color: var(--t3); line-height: 1.6; }
   .page-note b { color: var(--t2); font-weight: 600; }
 
   /* ---------- shot grid ---------- */
-  .frames { margin-top: 46px; display: flex; flex-wrap: wrap; gap: 44px 36px; justify-content: center; align-items: flex-start; }
+  .frames { margin-top: 42px; display: flex; flex-wrap: wrap; gap: 46px 26px; justify-content: center; align-items: flex-start; }
   .shot { display: flex; flex-direction: column; align-items: center; gap: 15px; }
   .cap { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: var(--t2); letter-spacing: .2px; }
   .cap b { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; color: var(--amber); font-weight: 700; letter-spacing: .5px; }
@@ -232,7 +232,7 @@
   .view.alarm { background:
       radial-gradient(430px 430px at 50% 30%, rgba(255,69,58,.4), transparent 70%),
       linear-gradient(180deg, #2C0B08 0%, #0B0406 74%); }
-  .alarm .content { display: flex; flex-direction: column; padding: 2px 24px 0; overflow: hidden; }
+  .alarm .content { display: flex; flex-direction: column; padding: 2px 24px 28px; overflow: hidden; }
   .alarm-top { display: flex; align-items: center; justify-content: space-between; }
   .alarm-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(255,107,91,.16); color: #FF8E7F; font-size: 12.5px; font-weight: 800; }
   .alarm-badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
@@ -251,7 +251,7 @@
   .alarm-sub { margin-top: 12px; font-size: 16px; font-weight: 600; color: rgba(255,255,255,.78); text-align: center; }
   .alarm-hit { margin-top: 10px; display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,.5); }
   .alarm-hit .ic { width: 12px; height: 12px; }
-  .alarm-bottom { text-align: center; padding-bottom: 4px; }
+  .alarm-bottom { text-align: center; padding-bottom: 2px; }
   .ringtime { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.55); }
   .whitebtn { width: 100%; height: 60px; border-radius: 22px; border: none; background: #fff; color: #3B0A08; font-family: inherit; font-size: 18px; font-weight: 800; margin-top: 16px;
     box-shadow: 0 18px 44px -12px rgba(255,255,255,.28); }
@@ -265,8 +265,8 @@
   .pickerbtns { display: flex; gap: 10px; }
   .pickerbtn { flex: 1; height: 48px; border-radius: 16px; background: rgba(255,255,255,.08); border: 1px solid var(--stroke); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14.5px; font-weight: 700; }
   .pickerbtn .ic { width: 14px; height: 14px; }
-  .samplewrap { margin-top: 12px; display: flex; justify-content: center; }
-  .samplewrap img { height: 214px; border-radius: 18px; border: 1px solid var(--stroke); display: block; }
+  .samplewrap { margin-top: 12px; height: 244px; border-radius: 18px; overflow: hidden; border: 1px solid var(--stroke); background: #000; }
+  .samplewrap img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
   .badge-row { display: flex; align-items: center; gap: 10px; }
   .badge-ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; }
   .badge-ico .ic { width: 16px; height: 16px; stroke-width: 2.2; }

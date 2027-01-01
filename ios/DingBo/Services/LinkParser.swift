@@ -241,11 +241,16 @@ enum LinkParser {
         let ns = clean as NSString
         let full = NSRange(location: 0, length: ns.length)
 
-        for regex in nicknameRegexes {
+        for (index, regex) in nicknameRegexes.enumerated() {
             guard let m = regex.firstMatch(in: clean, options: [], range: full), m.numberOfRanges > 1 else {
                 continue
             }
             let raw = ns.substring(with: m.range(at: 1))
+            // 最后一个兜底规则「【...】」最容易误伤：里面带标点或活动文案就不当作昵称
+            if index == nicknameRegexes.count - 1 {
+                let banned = ["，", ",", "。", "~", "～", "！", "!", "？", "?", "预约", "直播", "关注", "福利"]
+                if banned.contains(where: { raw.contains($0) }) { continue }
+            }
             if let name = sanitizeNickname(raw) {
                 return name
             }
@@ -277,9 +282,14 @@ enum LinkParser {
                 if !tail.isEmpty { name = tail }
             }
         }
-        for prefix in ["来看", "快来看", "来", "看", "关注", "在"] {
-            if name.hasPrefix(prefix), name.count > prefix.count + 1 {
-                name.removeFirst(prefix.count)
+        var stripping = true
+        while stripping {
+            stripping = false
+            for prefix in ["来看", "快来看"] {
+                if name.hasPrefix(prefix), name.count > prefix.count + 1 {
+                    name.removeFirst(prefix.count)
+                    stripping = true
+                }
             }
         }
         for suffix in ["的直播间", "的直播", "正在直播", "直播间", "的"] {
