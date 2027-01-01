@@ -28,130 +28,136 @@ struct AlarmView: View {
     }
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(hex: 0x2B0B08), Color(hex: 0x0B0406)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [alarmRed.opacity(pulse ? 0.55 : 0.28), Color.clear],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: 250
-                    )
-                )
-                .frame(width: 520, height: 520)
-                .blur(radius: 30)
-                .offset(y: -130)
-                .allowsHitTesting(false)
-
-            VStack(spacing: 0) {
-                HStack {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(alarmCoral)
-                            .frame(width: 6, height: 6)
-                        Text(store.isTestAlarmActive ? "测试提醒" : "盯播提醒")
-                            .font(.system(size: 12, weight: .bold))
-                    }
-                    .foregroundStyle(Color(hex: 0xFF9A8C))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(alarmCoral.opacity(0.18)))
-
-                    Spacer()
-                    Text(clockString(Date()))
-                        .font(.system(size: 13, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.55))
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 10)
-
-                Spacer(minLength: 10)
-
-                ZStack {
-                    ForEach(0..<3, id: \.self) { index in
-                        Circle()
-                            .stroke(alarmCoral.opacity(0.42 - Double(index) * 0.1), lineWidth: 2)
-                            .frame(
-                                width: 176 + CGFloat(index) * 56,
-                                height: 176 + CGFloat(index) * 56
-                            )
-                            .scaleEffect(pulse ? 1.05 : 0.94)
-                            .opacity(pulse ? 0.9 : 0.4)
-                            .animation(
-                                .easeInOut(duration: 1.15)
-                                    .repeatForever(autoreverses: true)
-                                    .delay(Double(index) * 0.16),
-                                value: pulse
-                            )
-                    }
-
+        VStack(spacing: 0) {
+            HStack {
+                HStack(spacing: 5) {
                     Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [alarmCoral, alarmRed],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 136, height: 136)
-                        .shadow(color: alarmRed.opacity(0.65), radius: 32, y: 8)
-
-                    Image(systemName: "bell.badge.fill")
-                        .font(.system(size: 54, weight: .bold))
-                        .foregroundStyle(.white)
+                        .fill(alarmCoral)
+                        .frame(width: 6, height: 6)
+                    Text(store.isTestAlarmActive ? "测试提醒" : "盯播提醒")
+                        .font(.system(size: 12, weight: .bold))
                 }
-                .frame(height: 320)
+                .foregroundStyle(Color(hex: 0xFF9A8C))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(alarmCoral.opacity(0.18)))
 
-                Text("直播已结束")
-                    .font(.system(size: 40, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .padding(.top, 4)
-
-                Text(subtitle)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 12)
-                    .padding(.horizontal, 28)
-
-                if let matchedLine {
-                    HStack(spacing: 5) {
-                        Image(systemName: "quote.opening")
-                            .font(.system(size: 11, weight: .bold))
-                        Text(matchedLine)
-                            .font(.system(size: 12.5, weight: .medium))
-                    }
-                    .foregroundStyle(.white.opacity(0.5))
-                    .padding(.top, 10)
-                }
-
-                Spacer(minLength: 10)
-
-                Text("已响铃 \(durationText(elapsed)) · 请调高媒体音量")
-                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                Spacer()
+                Text(clockString(Date()))
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.55))
-
-                SlideToStop(title: "滑动来停止响铃") {
-                    store.stopAlarm()
-                }
-                .padding(.horizontal, 26)
-                .padding(.top, 14)
-
-                Text(store.isTestAlarmActive ? "测试结束后会回到原来的状态" : "停止后会自动结束本轮盯播")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .padding(.top, 12)
-                    .padding(.bottom, 22)
             }
-            .padding(.top, 8)
+            .padding(.horizontal, 24)
+            .padding(.top, 10)
+
+            Spacer(minLength: 10)
+
+            ZStack {
+                ForEach(0..<3, id: \.self) { index in
+                    Circle()
+                        .stroke(alarmCoral.opacity(0.42 - Double(index) * 0.1), lineWidth: 2)
+                        .frame(
+                            width: 176 + CGFloat(index) * 56,
+                            height: 176 + CGFloat(index) * 56
+                        )
+                        .scaleEffect(pulse ? 1.05 : 0.94)
+                        .opacity(pulse ? 0.9 : 0.4)
+                        .animation(
+                            .easeInOut(duration: 1.15)
+                                .repeatForever(autoreverses: true)
+                                .delay(Double(index) * 0.16),
+                            value: pulse
+                        )
+                }
+
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [alarmCoral, alarmRed],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 136, height: 136)
+                    .shadow(color: alarmRed.opacity(0.65), radius: 32, y: 8)
+
+                Image(systemName: "bell.badge.fill")
+                    .font(.system(size: 54, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 320)
+
+            Text("直播已结束")
+                .font(.system(size: 40, weight: .heavy))
+                .foregroundStyle(.white)
+                .padding(.top, 4)
+
+            Text(subtitle)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.78))
+                .multilineTextAlignment(.center)
+                .padding(.top, 12)
+                .padding(.horizontal, 28)
+
+            if let matchedLine {
+                HStack(spacing: 5) {
+                    Image(systemName: "quote.opening")
+                        .font(.system(size: 11, weight: .bold))
+                    Text(matchedLine)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.white.opacity(0.5))
+                .padding(.top, 10)
+                .padding(.horizontal, 24)
+            }
+
+            Spacer(minLength: 10)
+
+            Text("已响铃 \(durationText(elapsed)) · 请调高媒体音量")
+                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.55))
+
+            SlideToStop(title: "滑动来停止响铃") {
+                store.stopAlarm()
+            }
+            .padding(.horizontal, 26)
+            .padding(.top, 14)
+
+            Text(store.isTestAlarmActive ? "测试结束后会回到原来的状态" : "停止后会自动结束本轮盯播")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.45))
+                .padding(.top, 12)
+                .padding(.bottom, 22)
         }
+        .padding(.top, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            ZStack {
+                LinearGradient(
+                    colors: [Color(hex: 0x2B0B08), Color(hex: 0x0B0406)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [alarmRed.opacity(pulse ? 0.55 : 0.28), Color.clear],
+                            center: .center,
+                            startRadius: 10,
+                            endRadius: 250
+                        )
+                    )
+                    .frame(width: 520, height: 520)
+                    .blur(radius: 30)
+                    .offset(y: -130)
+                    .allowsHitTesting(false)
+            }
+            .ignoresSafeArea()
+        )
         .onAppear {
             pulse = true
             let generator = UINotificationFeedbackGenerator()

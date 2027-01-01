@@ -369,6 +369,26 @@
   .kv .k { font-size: 11.5px; font-weight: 700; color: var(--t3); }
   .kv .v { margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: var(--t2); }
 
+  /* ---------- broadcast guide overlay ---------- */
+  .guide-mask { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; padding: 0 14px 18px; background: rgba(0,0,0,.42); }
+  .guide { width: 100%; background: var(--elev); border: 1px solid var(--stroke); border-radius: 28px; padding: 18px; box-shadow: var(--shadow); }
+  .guide-head { display: flex; align-items: center; gap: 10px; }
+  .spinner { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin .9s linear infinite; flex: none; }
+  .guide-title { font-size: 17px; font-weight: 800; color: var(--text); line-height: 1.2; }
+  .guide-sub { font-size: 12.5px; font-weight: 500; color: var(--t2); margin-top: 2px; }
+  .guide-steps { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .guide-step { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.45; }
+  .guide-num { width: 19px; height: 19px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; flex: none; margin-top: 1px; }
+  .guide-warn { margin-top: 12px; padding: 11px; border-radius: 14px; background: color-mix(in srgb, var(--warning) 9%, transparent); border: 1px solid color-mix(in srgb, var(--warning) 22%, transparent); display: flex; gap: 7px; align-items: flex-start; }
+  .guide-warn .ic { width: 13px; height: 13px; color: var(--warning); margin-top: 2px; }
+  .guide-warn p { font-size: 12px; line-height: 1.55; font-weight: 500; color: var(--t2); }
+  .guide-warn p b { color: var(--warning); font-weight: 700; }
+  .guide-btns { display: flex; gap: 10px; margin-top: 12px; }
+  .guide-cancel { width: 92px; height: 48px; border-radius: 16px; background: var(--fill); border: 1px solid var(--stroke-strong); color: var(--text); font-size: 15px; font-weight: 700; display: grid; place-items: center; flex: none; }
+  .guide-cta { flex: 1; height: 48px; border-radius: 16px; background: linear-gradient(135deg, var(--accent-hi), var(--accent)); color: #fff; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; box-shadow: 0 14px 28px -12px rgba(22,119,255,.55); }
+  .guide-cta .ic { width: 15px; height: 15px; }
+  .guide-tip { margin-top: 9px; text-align: center; font-size: 11.5px; font-weight: 500; color: var(--t3); }
+
   @media (max-width: 900px) {
     body { padding: 32px 12px 70px; }
     .pt-title { font-size: 35px; }
@@ -424,13 +444,13 @@
   <div class="pt-chips">
     <span class="chip">主色 <b>支付宝蓝 #1677FF</b></span>
     <span class="chip"><b>顶部「直播已结束」</b>优先 + 整屏兜底</span>
-    <span class="chip">铃声：内置 / <b>系统默认</b> / <b>自定义音频</b></span>
+    <span class="chip">铃声：<b>来电铃声</b> / 经典电话铃 / 警笛 / <b>自定义</b></span>
     <span class="chip"><b>滑动</b>停止响铃</span>
     <span class="chip">昵称 <b>用链接打开后</b>才显示</span>
   </div>
   <div class="page-note">
     <div><b>高保真设计稿</b>　与 SwiftUI 实现一一对应：390 × 844 逻辑尺寸 · 颜色 / 圆角 / 字号取自 Theme.swift；右上角可切换浅色 / 深色 / 跟随系统。</div>
-    <div><b>本轮改动</b>　天猫 → 视频号 · 外观三态 · 铃声增强 · 滑动停止 · 打开前不展示主播昵称</div>
+    <div><b>本轮修复</b>　来电铃声 + 系统来电铃声通知 · 开始盯播引导与扩展匹配 · 全屏提醒适配屏幕宽度</div>
   </div>
 
   <div class="frames">
@@ -767,9 +787,9 @@
               <span class="tgl"></span>
             </div>
             <div class="srow">
-              <div class="txt"><div class="t">提醒铃声</div><div class="s">使用系统默认提醒音（iOS 不开放来电铃声）</div></div>
+              <div class="txt"><div class="t">提醒铃声</div><div class="s">通知响系统来电铃声，App 内循环来电铃音</div></div>
               <span class="iconbtn"><svg class="ic"><use href="#i-play"/></svg></span>
-              <span class="ringpick">系统默认<svg class="ic" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span>
+              <span class="ringpick">来电铃声<svg class="ic" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span>
             </div>
             <div class="srow">
               <div class="txt"><div class="t">振动</div><div class="s">响铃时每秒振动一次，直到停止</div></div>
@@ -792,7 +812,7 @@
               <div class="stepper"><span class="stepbtn">−</span><span class="val">2 秒</span><span class="stepbtn">+</span></div>
             </div>
           </div>
-          <div class="snote">铃声菜单里还可以选「脉冲铃声 / 警笛铃声」或「从文件选择自定义铃声…」。</div>
+          <div class="snote">铃声菜单还可选「经典电话铃 / 警笛」或「从文件选择自定义铃声…」；通知响系统来电铃声。</div>
         </div>
 
         <div class="tabbar">
@@ -802,7 +822,7 @@
           <div class="homebar"></div>
         </div>
       </div></div>
-      <div class="cap"><b>05</b> 设置（外观三态 · 铃声可选系统默认 / 自定义 / 内置）</div>
+      <div class="cap"><b>05</b> 设置（外观三态 · 来电铃声 / 经典电话铃 / 自定义）</div>
     </div>
 
     <!-- ================= 06 ALARM ================= -->
@@ -846,7 +866,7 @@
         </div>
         <div class="homebar"></div>
       </div></div>
-      <div class="cap"><b>06</b> 全屏提醒 · 改为滑动停止（拖到最右松手）</div>
+      <div class="cap"><b>06</b> 全屏提醒 · 滑动停止（已适配屏幕宽度，不再溢出）</div>
     </div>
 
     <!-- ================= 07 SELF TEST ================= -->
@@ -894,6 +914,93 @@
         </div>
       </div></div>
       <div class="cap"><b>07</b> 识别自检（核心：识别「直播已结束」等字样）</div>
+    </div>
+
+    <!-- ================= 08 BROADCAST GUIDE ================= -->
+    <div class="shot">
+      <div class="phone"><div class="view">
+        <div class="status">
+          <span class="time">16:33</span>
+          <span class="island"></span>
+          <span class="sicons">
+            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".4"/></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+            <span class="battery"><i></i></span>
+          </span>
+        </div>
+
+        <div class="content">
+          <div class="hhead">
+            <div class="brand">
+              <div class="brand-tile"><svg class="ic"><use href="#i-radar"/></svg></div>
+              <div>
+                <div class="brand-name">盯播</div>
+                <div class="brand-sub">直播结束，叫醒你</div>
+              </div>
+            </div>
+            <div class="pillbtn"><svg class="ic"><use href="#i-viewfinder"/></svg>自检</div>
+          </div>
+          <div class="hero">
+            <div class="hero-in">
+              <div class="hero-top">
+                <span class="status-pill"><i></i>未布防</span>
+                <span class="hero-meta"><svg class="ic"><use href="#i-lock"/></svg>本机识别 · 不上传</span>
+              </div>
+              <div class="dial">
+                <div class="track"></div>
+                <div class="dial-center">
+                  <svg class="ic dial-ic"><use href="#i-moon"/></svg>
+                  <div class="dial-title">未布防</div>
+                  <div class="dial-sub">进房后点下方按钮</div>
+                  <div class="dial-time">00:00</div>
+                </div>
+              </div>
+              <div class="roomline">
+                <span class="pavatar sm douyin">抖</span>
+                <div style="min-width:0">
+                  <div class="rl-t">Bas Studio &amp; 商艺社</div>
+                  <div class="rl-s">抖音 · 上次打开 今天 13:53</div>
+                </div>
+              </div>
+              <div class="cta"><svg class="ic"><use href="#i-record"/></svg>我已进房，开始盯播</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tabbar">
+          <div class="tab on"><svg class="ic"><use href="#i-radar"/></svg>盯播</div>
+          <div class="tab"><svg class="ic"><use href="#i-grid"/></svg>应用</div>
+          <div class="tab"><svg class="ic"><use href="#i-sliders"/></svg>设置</div>
+          <div class="homebar"></div>
+        </div>
+
+        <div class="guide-mask">
+          <div class="guide">
+            <div class="guide-head">
+              <span class="spinner"></span>
+              <div>
+                <div class="guide-title">等待开始屏幕识别…</div>
+                <div class="guide-sub">请在系统弹窗里选中「盯播」，再点「开始直播」</div>
+              </div>
+            </div>
+            <div class="guide-steps">
+              <div class="guide-step"><span class="guide-num">1</span>系统弹出「直播屏幕」后，在列表里选中「盯播」</div>
+              <div class="guide-step"><span class="guide-num">2</span>点最下方的「开始直播」</div>
+              <div class="guide-step"><span class="guide-num">3</span>回到盯播看到「已扫描」后，切回直播 App</div>
+            </div>
+            <div class="guide-warn">
+              <svg class="ic"><use href="#i-info"/></svg>
+              <p>列表里如果显示的是 <b>抖音 / ChatGPT</b> 等其他 App，说明还没选到盯播，选中的话会启动它们的录屏。请重新打开弹窗并选中「盯播」。</p>
+            </div>
+            <div class="guide-btns">
+              <span class="guide-cancel">取消</span>
+              <span class="guide-cta"><svg class="ic"><use href="#i-record"/></svg>重新打开系统弹窗</span>
+            </div>
+            <div class="guide-tip">没看到弹窗？点上面按钮再打开一次 · 超过 4 秒还没开始会补充排查提示</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>08</b> 点「开始盯播」后的等待引导（修复“没反应 / 误选抖音”）</div>
     </div>
 
   </div>

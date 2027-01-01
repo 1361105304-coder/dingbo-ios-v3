@@ -57,6 +57,11 @@ final class AppStore: ObservableObject {
     /// 当前响的是不是「测试下播提醒」
     var isTestAlarmActive: Bool { alarmIsTest }
 
+    /// 点了「开始盯播」后正在等待系统广播扩展启动（用于引导遮罩）
+    @Published private(set) var awaitingBroadcast = false
+    /// 等待超过几秒仍未收到画面，显示更详细的排查提示
+    @Published private(set) var broadcastSlow = false
+
     /// 顶部轻提示
     @Published var banner: String?
 
@@ -73,6 +78,7 @@ final class AppStore: ObservableObject {
     private var observation: DarwinObservation?
     private var bannerTask: Task<Void, Never>?
     private var keepAliveCancelTask: Task<Void, Never>?
+    private var awaitingTask: Task<Void, Never>?
     private var alarmIsTest = false
     private var lastLoggedHits = 0
     private var loggedLive = false
@@ -95,9 +101,9 @@ final class AppStore: ObservableObject {
             rooms = saved
         }
         activeRoomID = rooms.first?.id
-        // 自定义铃声文件丢失时回退到内置铃声
+        // 自定义铃声文件丢失时回退到内置来电铃声
         if settings.ringtone == .custom && RingtoneStore.customURL == nil {
-            settings.ringtone = .pulse
+            settings.ringtone = .ringtone
         }
         startBus()
     }
@@ -123,6 +129,10 @@ final class AppStore: ObservableObject {
     private func handle(_ evt: BusEvent) {
         switch evt.t {
         case "ready":
+            awaitingBroadcast = false
+            broadcastSlow = false
+            awaitingTask?.cancel()
+            awaitTaskCancelled()
             monitoring = true
             phase = .armed
             statusLabel = evt.label ?? "等待画面"
@@ -150,6 +160,11 @@ final class AppStore: ObservableObject {
             applyIdleTimer()
 
         case "scan":
+            if awaitingBroadcast {
+                awaitingBroadcast = false
+                broadcastSlow = false
+                awaitingTask?.cancel()
+            }
             if !monitoring {
                 monitoring = true
                 watchStartedAt = Date()
@@ -183,7 +198,7 @@ final class AppStore: ObservableObject {
                         id: "dingbo.live",
                         title: "直播画面正常",
                         body: "盯播已看到直播画面，直播结束时会立刻提醒你",
-                        sound: false,
+                        ringtone: nil,
                         timeSensitive: false
                     )
                 }
@@ -200,6 +215,9 @@ final class AppStore: ObservableObject {
 
         case "stopped":
             let wasMonitoring = monitoring
+            awaitingBroadcast = false
+            broadcastSlow = false
+            awaitingTask?.cancel()
             monitoring = false
             phase = .idle
             statusLabel = "未布防"
@@ -240,7 +258,7 @@ final class AppStore: ObservableObject {
 
     // MARK: - 开始 / 停止
 
-    /// 点「我已进房，开始盯播」时调用：清空上一轮记录、启动保活，然后由界面唤起系统广播弹窗
+    /// 点「我已进房，开始盯播」时调用：清空上一轮记录、启动保活并唤起系统广播弹窗
     func prepareForStart() {
         guard !monitoring else { return }
         scans = 0
@@ -259,10 +277,22 @@ final class AppStore: ObservableObject {
         pushConfig()
         addLog(.info, "准备开启屏幕识别", "在系统弹窗中选择「盯播」，再点「开始直播」")
 
-        // 用户取消系统弹窗时，9 秒后自动停掉保活
+        awaitingBroadcast = true
+        broadcastSlow = false
+        awaitingTask?.cancel()
+        awaitingTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 4_500_000_000)
+            guard !Task.isCancelled else { return }
+            guard let self else { return }
+            if self.awaitingBroadcast && !self.monitoring {
+                self.broadcastSlow = true
+            }
+        }
+
+        // 若一直没开始，20 秒后停掉保活，避免白耗电
         keepAliveCancelTask?.cancel()
         keepAliveCancelTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 9_000_000_000)
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
             guard !Task.isCancelled else { return }
             guard let self else { return }
             if !self.monitoring && !self.isAlarming {
@@ -271,10 +301,36 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// 遮罩里点「重新打开系统弹窗」
+    func reopenBroadcastPicker() {
+        broadcastSlow = false
+        addLog(.info, "再次打开系统弹窗", "请选中「盯播」再点「开始直播」")
+        BroadcastStarter.start()
+    }
+
+    /// 遮罩里点「取消」
+    func cancelAwaitingBroadcast() {
+        awaitingBroadcast = false
+        broadcastSlow = false
+        awaitingTask?.cancel()
+        keepAliveCancelTask?.cancel()
+        if !monitoring {
+            AlarmPlayer.shared.stopKeepAlive()
+        }
+        addLog(.info, "已取消开始屏幕识别", nil)
+    }
+
+    private func awaitTaskCancelled() {
+        awaitingTask = nil
+    }
+
     /// 主动停止盯播（通知扩展结束屏幕广播，并立即更新界面）
     func stopMonitoring() {
         let wasMonitoring = monitoring
         keepAliveCancelTask?.cancel()
+        awaitingTask?.cancel()
+        awaitingBroadcast = false
+        broadcastSlow = false
         monitoring = false
         phase = .idle
         statusLabel = "未布防"
@@ -295,7 +351,7 @@ final class AppStore: ObservableObject {
     /// 测试下播提醒（不影响正在进行的盯播）
     func testAlarm() {
         guard !isAlarming else { return }
-        addLog(.review, "测试下播提醒", "响铃 / 振动约 4 秒，或点「停止响铃」结束")
+        addLog(.review, "测试下播提醒", "按当前铃声循环响铃并振动，滑动停止后结束")
         triggerAlarm(test: true)
     }
 
@@ -323,7 +379,7 @@ final class AppStore: ObservableObject {
             id: "dingbo.end",
             title: title,
             body: body,
-            sound: settings.ringEnabled,
+            ringtone: settings.ringEnabled ? settings.ringtone : nil,
             timeSensitive: true
         )
         applyIdleTimer()
@@ -510,7 +566,7 @@ final class AppStore: ObservableObject {
         RingtoneStore.clear()
         customRingtoneName = nil
         if settings.ringtone == .custom {
-            settings.ringtone = .pulse
+            settings.ringtone = .ringtone
         }
         showBanner("已清除自定义铃声")
     }

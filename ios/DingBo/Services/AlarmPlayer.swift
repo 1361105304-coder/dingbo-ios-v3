@@ -7,6 +7,7 @@ import Combine
 /// 自定义铃声文件仓库：音频复制到 Application Support/DingBo/ 下，卸载才会清除
 enum RingtoneStore {
     private static let supportedExtensions = ["m4a", "mp3", "wav", "caf", "aiff", "aif"]
+    private static let notificationExtensions: Set<String> = ["wav", "caf", "aiff", "aif"]
     private static let maxBytes = 25 * 1024 * 1024
     private static let prefix = "custom_ringtone."
 
@@ -27,6 +28,20 @@ enum RingtoneStore {
 
     static var customName: String? {
         UserDefaults.standard.string(forKey: AppConfig.customRingtoneKey)
+    }
+
+    /// 通知中心只认 App 的 Library/Sounds 目录（wav / caf / aiff）
+    static var soundsDirectory: URL {
+        URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Sounds", isDirectory: true)
+    }
+
+    /// 自定义铃声若可被通知中心使用，返回 Library/Sounds 里的文件名
+    static var notificationSoundName: String? {
+        guard let ext = customURL?.pathExtension.lowercased(),
+              notificationExtensions.contains(ext) else { return nil }
+        let name = prefix + ext
+        let path = soundsDirectory.appendingPathComponent(name).path
+        return FileManager.default.fileExists(atPath: path) ? name : nil
     }
 
     /// 复制并校验音频，返回用于展示的文件名
@@ -70,6 +85,16 @@ enum RingtoneStore {
                 NSLocalizedDescriptionKey: "这个文件无法作为铃声播放",
             ])
         }
+        // 同步一份到 Library/Sounds，供通知中心作为铃声播放（仅 wav / caf / aiff）
+        if let old = try? fm.contentsOfDirectory(at: soundsDirectory, includingPropertiesForKeys: nil) {
+            for file in old where file.lastPathComponent.hasPrefix(prefix) {
+                try? fm.removeItem(at: file)
+            }
+        }
+        if notificationExtensions.contains(ext) {
+            try? fm.createDirectory(at: soundsDirectory, withIntermediateDirectories: true)
+            try? data.write(to: soundsDirectory.appendingPathComponent(prefix + ext), options: .atomic)
+        }
         let name = source.lastPathComponent
         UserDefaults.standard.set(name, forKey: AppConfig.customRingtoneKey)
         return name
@@ -78,6 +103,11 @@ enum RingtoneStore {
     static func clear() {
         if let url = customURL {
             try? FileManager.default.removeItem(at: url)
+        }
+        if let old = try? FileManager.default.contentsOfDirectory(at: soundsDirectory, includingPropertiesForKeys: nil) {
+            for file in old where file.lastPathComponent.hasPrefix(prefix) {
+                try? FileManager.default.removeItem(at: file)
+            }
         }
         UserDefaults.standard.removeObject(forKey: AppConfig.customRingtoneKey)
     }
@@ -162,22 +192,15 @@ final class AlarmPlayer: ObservableObject {
 
     private func startTone(_ ringtone: Ringtone) {
         switch ringtone {
-        case .pulse, .siren:
+        case .ringtone, .classic, .siren:
             playLoopingFile(Bundle.main.url(forResource: ringtone.resource, withExtension: "wav"))
 
         case .custom:
             if let url = RingtoneStore.customURL {
                 playLoopingFile(url)
             } else {
-                // 自定义文件丢失时回退到内置脉冲铃声
-                playLoopingFile(Bundle.main.url(forResource: Ringtone.pulse.resource, withExtension: "wav"))
-            }
-
-        case .system:
-            // iOS 不开放来电铃声；用系统默认提醒音（1007）循环代替
-            AudioServicesPlaySystemSound(1007)
-            repeatToneTimer = Timer.scheduledTimer(withTimeInterval: 1.15, repeats: true) { _ in
-                AudioServicesPlaySystemSound(1007)
+                // 自定义文件丢失时回退到内置来电铃声
+                playLoopingFile(Bundle.main.url(forResource: Ringtone.ringtone.resource, withExtension: "wav"))
             }
         }
     }

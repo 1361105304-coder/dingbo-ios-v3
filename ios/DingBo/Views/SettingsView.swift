@@ -131,9 +131,9 @@ struct SettingsView: View {
 
     private var ringtoneSubtitle: String {
         switch store.settings.ringtone {
-        case .pulse: return Ringtone.pulse.subtitle
+        case .ringtone: return Ringtone.ringtone.subtitle
+        case .classic: return Ringtone.classic.subtitle
         case .siren: return Ringtone.siren.subtitle
-        case .system: return Ringtone.system.subtitle
         case .custom:
             if let name = store.customRingtoneName, !name.isEmpty {
                 return "自定义：\(name)"
@@ -167,7 +167,7 @@ struct SettingsView: View {
             .buttonStyle(PressScaleStyle())
 
             Menu {
-                ForEach([Ringtone.pulse, .siren, .system]) { tone in
+                ForEach([Ringtone.ringtone, .classic, .siren]) { tone in
                     Button {
                         store.settings.ringtone = tone
                     } label: {

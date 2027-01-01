@@ -193,57 +193,83 @@ def write_wav(path, samples, sr=44100):
         w.writeframes(bytes(frames))
 
 
+def midi(note):
+    return 440.0 * (2 ** ((note - 69) / 12))
+
+
 def make_sounds():
     sr = 44100
 
     # 1) 静音保活
     write_wav(os.path.join(RES, "silence.wav"), [0.0] * sr)
 
-    # 2) 脉冲铃声：叮-叮-叮 + 急促三连音，3.2 秒循环
-    dur = 3.2
+    # 2) 来电铃声：明亮的马林巴 / 钟琴旋律，4.0 秒循环
+    dur = 4.0
+    n = int(sr * dur)
+    buf = [0.0] * n
+    melody = [76, 79, 84, 83, 79, 76, 81, 79, 76, 79, 84, 88, 86, 84, 83, 79]
+    step = dur / len(melody)
+
+    def tone(start, freq, length, amp, decay=3.4):
+        i0 = int(start * sr)
+        for k in range(int(length * sr)):
+            idx = i0 + k
+            if idx >= n:
+                break
+            t = k / sr
+            env = min(1.0, t / 0.005) * math.exp(-t * decay)
+            s = (
+                math.sin(2 * math.pi * freq * t)
+                + 0.38 * math.sin(2 * math.pi * freq * 4 * t) * math.exp(-t * 10)
+                + 0.14 * math.sin(2 * math.pi * freq * 10 * t) * math.exp(-t * 16)
+            )
+            buf[idx] += amp * env * s / 1.25
+
+    for i, note in enumerate(melody):
+        amp = 0.62 if i % 4 == 0 else 0.5
+        tone(i * step, midi(note), 0.6, amp)
+        if i % 4 == 0:
+            tone(i * step, midi(note + 12), 0.45, 0.2)
+
+    fade = int(0.02 * sr)
+    for k in range(fade):
+        g = k / fade
+        buf[k] *= g
+        buf[n - 1 - k] *= g
+    peak = max(abs(x) for x in buf) or 1.0
+    buf = [x * 0.9 / peak for x in buf]
+    write_wav(os.path.join(RES, "alarm_ring.wav"), buf, sr)
+
+    # 3) 经典电话铃：老式座机双铃（两阵铃声）
+    dur = 4.0
     n = int(sr * dur)
     buf = [0.0] * n
 
-    def bell(start, freq, length, amp):
+    def bell_burst(start, length, amp=0.9):
         i0 = int(start * sr)
         for k in range(int(length * sr)):
-            if i0 + k >= n:
+            idx = i0 + k
+            if idx >= n:
                 break
             t = k / sr
-            env = min(1.0, t / 0.006) * math.exp(-t * 5.2)
-            s = (
-                math.sin(2 * math.pi * freq * t)
-                + 0.42 * math.sin(2 * math.pi * freq * 2.01 * t)
-                + 0.22 * math.sin(2 * math.pi * freq * 3.02 * t)
-            )
-            buf[i0 + k] += amp * env * s / 1.5
+            env = min(1.0, t / 0.01) * min(1.0, (length - t) / 0.04)
+            trem = 0.55 + 0.45 * math.sin(2 * math.pi * 18 * t)
+            s = (math.sin(2 * math.pi * 1230 * t) + 0.85 * math.sin(2 * math.pi * 1470 * t)) * trem
+            buf[idx] += amp * env * s / 1.85
 
-    def beep(start, freq, length, amp):
-        i0 = int(start * sr)
-        for k in range(int(length * sr)):
-            if i0 + k >= n:
-                break
-            t = k / sr
-            env = min(1.0, t / 0.004) * min(1.0, (length - t) / 0.02)
-            s = math.sin(2 * math.pi * freq * t) + 0.3 * math.sin(2 * math.pi * freq * 2 * t)
-            buf[i0 + k] += amp * env * s / 1.3
+    for start_at in (0.0, 0.55, 2.0, 2.55):
+        bell_burst(start_at, 0.42)
+    peak = max(abs(x) for x in buf) or 1.0
+    buf = [x * 0.85 / peak for x in buf]
+    write_wav(os.path.join(RES, "alarm_classic.wav"), buf, sr)
 
-    bell(0.00, 880, 0.55, 0.62)
-    bell(0.42, 1108, 0.55, 0.68)
-    bell(0.84, 1318, 0.70, 0.78)
-    for i in range(4):
-        beep(1.70 + i * 0.26, 1318, 0.17, 0.72)
-
-    write_wav(os.path.join(RES, "alarm_pulse.wav"), buf, sr)
-
-    # 3) 警笛：高低双音扫频，3.2 秒循环
+    # 4) 警笛：高低双音扫频，3.2 秒循环
     dur = 3.2
     n = int(sr * dur)
     buf = [0.0] * n
     phase = 0.0
     for k in range(n):
         t = k / sr
-        # 0.8s 一个来回，频率在 660~1100Hz 之间三角波扫动
         cycle = (t % 0.8) / 0.8
         tri = 1.0 - abs(2.0 * cycle - 1.0)
         freq = 660.0 + (1100.0 - 660.0) * tri
@@ -251,9 +277,9 @@ def make_sounds():
         env = min(1.0, t / 0.02) * min(1.0, (dur - t) / 0.02)
         s = math.sin(phase) + 0.35 * math.sin(2 * phase) + 0.12 * math.sin(3 * phase)
         buf[k] = 0.8 * env * s / 1.35
-
     write_wav(os.path.join(RES, "alarm_siren.wav"), buf, sr)
-    print("sounds: silence.wav, alarm_pulse.wav, alarm_siren.wav")
+
+    print("sounds: silence.wav, alarm_ring.wav, alarm_classic.wav, alarm_siren.wav")
 
 
 if __name__ == "__main__":
