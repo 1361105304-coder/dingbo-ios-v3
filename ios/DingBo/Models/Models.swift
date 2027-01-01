@@ -107,8 +107,8 @@ struct LogEntry: Identifiable, Equatable {
 
 enum AppConfig {
     static let broadcastExtensionID = "com.example.dingbo.broadcast"
-    static let version = "3.0.1"
-    static let build = "4"
+    static let version = "3.0.2"
+    static let build = "5"
     static let settingsKey = "dingbo.settings.v4"
     static let roomsKey = "dingbo.rooms.v3"
     static let themeKey = "dingbo.themeMode.v3"

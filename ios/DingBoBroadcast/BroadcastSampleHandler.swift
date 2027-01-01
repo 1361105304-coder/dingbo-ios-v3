@@ -5,7 +5,7 @@ import CoreImage
 import UIKit
 import Foundation
 
-/// 屏幕广播上传扩展：系统屏幕帧 → 降采样 → 本机 Vision OCR → 顶部横幅优先判定 → Darwin 通知回传宿主
+/// 屏幕广播上传扩展：系统屏幕帧 → 降采样 → 本机 Vision OCR → 顶部横幅优先判定 → 固定名 Darwin 通知回传宿主
 final class BroadcastSampleHandler: RPBroadcastSampleHandler {
 
     private let engine = WatchEngine()
@@ -17,6 +17,10 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
     private var lastFrameAt: CFTimeInterval = 0
     private var busy = false
     private var finished = false
+
+    /// 上次通知宿主的命中次数 / 下播通知时间（避免重复刷屏，同时在宿主漏收时重发）
+    private var lastPostedHits = 0
+    private var lastEndedPostAt: Date?
 
     /// 采样节流：约 0.9 秒识别一帧，兼顾及时性与耗电
     private let minInterval: CFTimeInterval = 0.9
@@ -31,21 +35,26 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         stateLock.unlock()
 
         engine.arm()
-        observation = DarwinBus.observe(prefix: DarwinBus.controlPrefix) { [weak self] payload in
-            guard let self, let evt = DarwinBus.decode(BusEvent.self, payload) else { return }
-            self.handleControl(evt)
+        lastPostedHits = 0
+        lastEndedPostAt = nil
+
+        // 先注册对宿主指令的监听（停止 / 设置），再通知宿主
+        observation = DarwinBus.observe(BusName.extensionObserved) { [weak self] name in
+            self?.handleControl(name)
         }
-        Bus.toHost(snapshot("ready"))
-        // 向宿主取一次最新配置（确认次数 / 确认时长）
-        Bus.toExtension(BusEvent(t: "cfgReq"))
+
+        // 通知宿主：广播真的开始了（宿主靠这条结束「等待开始屏幕识别」）
+        DarwinBus.post(BusName.ready)
+        // 请宿主把当前设置（确认次数 / 确认时长）发过来
+        DarwinBus.post(BusName.configRequest)
     }
 
     override func broadcastPaused() {
-        Bus.toHost(BusEvent(t: "paused", phase: engine.phase.rawValue, label: "已暂停"))
+        DarwinBus.post(BusName.paused)
     }
 
     override func broadcastResumed() {
-        Bus.toHost(snapshot("resumed"))
+        DarwinBus.post(BusName.resumed)
     }
 
     override func broadcastFinished() {
@@ -56,24 +65,33 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         finished = true
         stateLock.unlock()
         if !alreadyFinished {
-            Bus.toHost(BusEvent(t: "stopped", phase: "idle", label: "已停止"))
+            DarwinBus.post(BusName.stopped)
         }
     }
 
     // MARK: - 宿主指令
 
-    private func handleControl(_ evt: BusEvent) {
-        switch evt.t {
-        case "cfg":
-            let count = evt.count ?? 2
-            let seconds = evt.seconds ?? 2
-            processingQueue.async { [weak self] in
-                self?.engine.setConfig(EngineConfig(confirmCount: count, confirmSeconds: seconds))
-            }
-        case "stop":
+    private func handleControl(_ name: String) {
+        if name == BusName.commandStop {
             finish(message: "已停止盯播")
-        default:
-            break
+            return
+        }
+        if let count = BusName.parseConfigCount(name) {
+            processingQueue.async { [weak self] in
+                guard let self else { return }
+                var config = self.engine.config
+                config.confirmCount = count
+                self.engine.setConfig(config)
+            }
+            return
+        }
+        if let seconds = BusName.parseConfigSeconds(name) {
+            processingQueue.async { [weak self] in
+                guard let self else { return }
+                var config = self.engine.config
+                config.confirmSeconds = Double(seconds)
+                self.engine.setConfig(config)
+            }
         }
     }
 
@@ -88,7 +106,7 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
 
         observation?.invalidate()
         observation = nil
-        Bus.toHost(BusEvent(t: "stopped", phase: "idle", label: "已停止"))
+        DarwinBus.post(BusName.stopped)
 
         let error = NSError(
             domain: "com.example.dingbo.broadcast",
@@ -142,18 +160,37 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
     private func handleFrame(_ pixelBuffer: CVPixelBuffer) {
         guard !isFinished() else { return }
 
-        // 已确认下播后不再识别，等宿主停止广播或用户重新开始
-        if engine.phase == .ended || engine.phase == .idle { return }
+        // 已确认下播：不再识别，但每 2 秒重发一次「下播」，防止宿主漏收这一条关键提醒
+        if engine.phase == .ended {
+            let now = Date()
+            if let last = lastEndedPostAt, now.timeIntervalSince(last) < 2.0 { return }
+            lastEndedPostAt = now
+            DarwinBus.post(engine.lastVerdict.kind == .strongEnded ? BusName.endedTop : BusName.endedFull)
+            return
+        }
+        if engine.phase == .idle { return }
 
         guard let cgImage = makeDownscaledImage(pixelBuffer) else { return }
         let lines = OcrEngine.recognize(cgImage: cgImage)
         let events = engine.process(lines: lines, at: Date())
 
+        // 命中次数变化时通知宿主：宿主靠通知条数计数，不传负载
+        let hits = engine.pendingHits
+        if hits != lastPostedHits {
+            lastPostedHits = hits
+            if hits > 0 {
+                DarwinBus.post(engine.lastVerdict.kind == .strongEnded ? BusName.reviewTop : BusName.reviewFull)
+            } else {
+                DarwinBus.post(BusName.reviewCancel)
+            }
+        }
+
         if events.contains(where: { event in
-            if case .endedConfirmed(_) = event { return true }
+            if case .endedConfirmed = event { return true }
             return false
         }) {
-            Bus.toHost(snapshot("ended"))
+            lastEndedPostAt = Date()
+            DarwinBus.post(engine.lastVerdict.kind == .strongEnded ? BusName.endedTop : BusName.endedFull)
             return
         }
 
@@ -161,28 +198,11 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
             if case .liveStarted = event { return true }
             return false
         }) {
-            Bus.toHost(snapshot("live"))
+            DarwinBus.post(BusName.live)
             return
         }
 
-        Bus.toHost(snapshot("scan"))
-    }
-
-    private func snapshot(_ type: String) -> BusEvent {
-        let analysis = engine.lastAnalysis
-        let snippet = String((analysis?.allText ?? "").prefix(56))
-        let matchedText = String((analysis?.verdict.matched ?? "").prefix(18))
-        return BusEvent(
-            t: type,
-            phase: engine.phase.rawValue,
-            label: engine.statusLabel,
-            snippet: snippet.isEmpty ? nil : snippet,
-            matched: matchedText.isEmpty ? nil : matchedText,
-            zone: analysis?.verdict.zone,
-            scans: engine.scans,
-            hits: engine.pendingHits,
-            need: engine.needForCurrentSignal
-        )
+        DarwinBus.post(BusName.scan)
     }
 
     private func makeDownscaledImage(_ pixelBuffer: CVPixelBuffer) -> CGImage? {

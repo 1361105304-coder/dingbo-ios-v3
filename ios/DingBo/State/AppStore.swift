@@ -111,87 +111,90 @@ final class AppStore: ObservableObject {
     // MARK: - 与广播扩展通信
 
     private func startBus() {
-        observation = DarwinBus.observe(prefix: DarwinBus.eventPrefix) { [weak self] payload in
-            guard let evt = DarwinBus.decode(BusEvent.self, payload) else { return }
+        // Darwin 通知必须逐个注册固定名字（不能监听「全部通知」），名字清单见 BusName
+        observation = DarwinBus.observe(BusName.hostObserved) { [weak self] name in
             Task { @MainActor [weak self] in
-                self?.handle(evt)
+                self?.handle(name: name)
             }
         }
     }
 
     /// 把当前的确认次数 / 确认时长下发给扩展
     func pushConfig() {
-        Bus.toExtension(BusEvent(t: "cfg", count: settings.confirmCount, seconds: Double(settings.confirmSeconds)))
+        let count = min(max(settings.confirmCount, BusName.countRange.lowerBound), BusName.countRange.upperBound)
+        let seconds = min(max(settings.confirmSeconds, BusName.secondsRange.lowerBound), BusName.secondsRange.upperBound)
+        DarwinBus.post(BusName.configCount(count))
+        DarwinBus.post(BusName.configSeconds(seconds))
     }
 
     // MARK: - 扩展事件
 
-    private func handle(_ evt: BusEvent) {
-        switch evt.t {
-        case "ready":
+    private func handle(name: String) {
+        switch name {
+        case BusName.configRequest:
+            pushConfig()
+
+        case BusName.ready:
             awaitingBroadcast = false
             broadcastSlow = false
             awaitingTask?.cancel()
             awaitTaskCancelled()
             monitoring = true
             phase = .armed
-            statusLabel = evt.label ?? "等待画面"
             scans = 0
             hits = 0
             need = settings.confirmCount
-            lastSnippet = ""
             lastMatched = ""
             lastZone = ""
             lastScanAt = nil
             watchStartedAt = Date()
             lastLoggedHits = 0
             loggedLive = false
+            statusLabel = "等待画面"
             keepAliveCancelTask?.cancel()
             AlarmPlayer.shared.startKeepAlive()
             applyIdleTimer()
             pushConfig()
             addLog(.info, "屏幕识别已启动", "切回直播 App，保持画面可见")
 
-        case "resumed":
+        case BusName.resumed:
             monitoring = true
-            applySnapshot(evt)
+            if phase == .idle { phase = .armed }
             if watchStartedAt == nil { watchStartedAt = Date() }
+            refreshStatusLabel()
             AlarmPlayer.shared.startKeepAlive()
             applyIdleTimer()
 
-        case "scan":
+        case BusName.scan:
             if awaitingBroadcast {
                 awaitingBroadcast = false
                 broadcastSlow = false
                 awaitingTask?.cancel()
             }
             if !monitoring {
+                // 扩展已经在跑但宿主不知道（比如 App 被系统重启过）：收到画面就接管
                 monitoring = true
+                if phase == .idle { phase = .armed }
                 watchStartedAt = Date()
+                lastLoggedHits = 0
+                loggedLive = false
                 AlarmPlayer.shared.startKeepAlive()
                 applyIdleTimer()
+                addLog(.info, "已接管进行中的屏幕识别", "收到屏幕画面，继续盯播")
             }
-            let oldPhase = phase
-            applySnapshot(evt)
+            scans += 1
+            lastScanAt = Date()
+            refreshStatusLabel()
 
-            if phase == .reviewing {
-                if oldPhase != .reviewing || lastLoggedHits != hits {
-                    lastLoggedHits = hits
-                    addLog(.review, "发现下播信号 · 复核中",
-                           "\(zoneText) · 命中「\(lastMatched)」· \(hits)/\(need) 次")
-                }
-            } else if oldPhase == .reviewing && phase == .armed {
-                lastLoggedHits = 0
-                addLog(.info, "复核撤销，继续盯播", "画面中已没有稳定的下播提示")
-            }
-
-        case "live":
-            let oldPhase = phase
-            applySnapshot(evt)
-            if oldPhase != .live || !loggedLive {
+        case BusName.live:
+            hits = 0
+            lastLoggedHits = 0
+            phase = .live
+            lastScanAt = Date()
+            refreshStatusLabel()
+            if !loggedLive {
                 loggedLive = true
-                lastLoggedHits = 0
-                addLog(.live, "看到直播画面", lastMatched.isEmpty ? lastSnippet : "命中「\(lastMatched)」")
+                addLog(.live, "看到直播画面", "画面确认在播，继续盯下播信号")
                 if settings.notifyLive && !isAlarming {
                     showBanner("已看到直播画面，开始盯下播信号")
                     NotificationService.shared.post(
@@ -204,16 +207,49 @@ final class AppStore: ObservableObject {
                 }
             }
 
-        case "ended":
-            applySnapshot(evt)
-            addLog(.ended, "确认下播", lastMatched.isEmpty ? lastSnippet : "\(zoneText) · 命中「\(lastMatched)」")
+        case BusName.reviewTop, BusName.reviewFull:
+            let zone = (name == BusName.reviewTop) ? "top" : "full"
+            hits += 1
+            lastZone = zone
+            lastMatched = "直播已结束"
+            need = zone == "top" ? settings.confirmCount : max(3, settings.confirmCount + 1)
+            phase = .reviewing
+            lastScanAt = Date()
+            refreshStatusLabel()
+            if lastLoggedHits != hits {
+                lastLoggedHits = hits
+                addLog(.review, "发现下播信号 · 复核中",
+                       "\(zoneText) · 命中「\(lastMatched)」· \(hits)/\(need) 次")
+            }
+
+        case BusName.reviewCancel:
+            if phase == .reviewing {
+                hits = 0
+                lastLoggedHits = 0
+                phase = loggedLive ? .live : .armed
+                refreshStatusLabel()
+                addLog(.info, "复核撤销，继续盯播", "画面中已没有稳定的下播提示")
+            }
+
+        case BusName.endedTop, BusName.endedFull:
+            // 扩展确认下播后会每 2 秒重发一次；已经在响铃就忽略重复的
+            guard !isAlarming else { return }
+            let zone = (name == BusName.endedTop) ? "top" : "full"
+            lastZone = zone
+            lastMatched = "直播已结束"
+            need = zone == "top" ? settings.confirmCount : max(3, settings.confirmCount + 1)
+            hits = max(hits, need)
+            phase = .ended
+            statusLabel = "已下播"
+            lastScanAt = Date()
+            addLog(.ended, "确认下播", "\(zoneText) · 命中「\(lastMatched)」")
             triggerAlarm(test: false)
 
-        case "paused":
+        case BusName.paused:
             statusLabel = "已暂停"
             addLog(.warning, "屏幕识别已暂停", "在控制中心点继续录屏即可恢复")
 
-        case "stopped":
+        case BusName.stopped:
             let wasMonitoring = monitoring
             awaitingBroadcast = false
             broadcastSlow = false
@@ -236,19 +272,19 @@ final class AppStore: ObservableObject {
         }
     }
 
-    private func applySnapshot(_ evt: BusEvent) {
-        if let raw = evt.phase, let parsed = WatchPhase(rawValue: raw) {
-            phase = parsed
-        }
-        if let v = evt.label, !v.isEmpty { statusLabel = v }
-        if let v = evt.scans { scans = v }
-        if let v = evt.hits { hits = v }
-        if let v = evt.need { need = v }
-        if let v = evt.snippet { lastSnippet = v }
-        if evt.t == "scan" || evt.t == "live" || evt.t == "ended" {
-            lastMatched = evt.matched ?? ""
-            lastZone = evt.zone ?? ""
-            lastScanAt = Date()
+    /// 宿主侧的阶段文案，和扩展里 WatchEngine.statusLabel 保持一致
+    private func refreshStatusLabel() {
+        switch phase {
+        case .idle:
+            statusLabel = "未布防"
+        case .armed:
+            statusLabel = scans == 0 ? "等待画面" : "盯播中"
+        case .live:
+            statusLabel = "直播中"
+        case .reviewing:
+            statusLabel = "复核中"
+        case .ended:
+            statusLabel = "已下播"
         }
     }
 
@@ -338,7 +374,7 @@ final class AppStore: ObservableObject {
         watchStartedAt = nil
         lastLoggedHits = 0
         loggedLive = false
-        Bus.toExtension(BusEvent(t: "stop"))
+        DarwinBus.post(BusName.commandStop)
         AlarmPlayer.shared.stopKeepAlive()
         applyIdleTimer()
         if wasMonitoring {
