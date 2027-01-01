@@ -450,7 +450,7 @@
   </div>
   <div class="page-note">
     <div><b>高保真设计稿</b>　与 SwiftUI 实现一一对应：390 × 844 逻辑尺寸 · 颜色 / 圆角 / 字号取自 Theme.swift；右上角可切换浅色 / 深色 / 跟随系统。</div>
-    <div><b>本轮修复</b>　跨进程通信改固定名协议（修好“停在等待开始 / 录屏停不掉”）· 下播提醒重发兜底</div>
+    <div><b>本轮新增</b>　后台 / 锁屏「来电式全屏提醒」（CallKit，设置可关）· 接听进盯播 · 拒绝停止 · 音频被打断自动重播</div>
   </div>
 
   <div class="frames">
@@ -796,7 +796,11 @@
               <span class="tgl"></span>
             </div>
             <div class="srow">
-              <div class="txt"><div class="t">全屏闹钟</div><div class="s">App 在前台时弹出全屏提醒；在直播 App 里则响铃 + 通知</div></div>
+              <div class="txt"><div class="t">全屏闹钟</div><div class="s">App 在前台时弹出全屏提醒</div></div>
+              <span class="tgl"></span>
+            </div>
+            <div class="srow">
+              <div class="txt"><div class="t">来电式全屏提醒</div><div class="s">别的 App / 锁屏时以系统来电样式全屏弹出，接听进盯播</div></div>
               <span class="tgl"></span>
             </div>
           </div>

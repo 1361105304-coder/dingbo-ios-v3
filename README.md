@@ -7,7 +7,7 @@
 - 界面：简约科技风，配色参考支付宝蓝（`#1677FF`）；**浅色 / 深色 / 跟随系统** 三态，默认跟随系统
 - 8 屏高保真预览：[`preview/index.html`](preview/index.html)（浏览器打开，右上角可切浅色 / 深色 / 跟随系统）
 - 识别：`Shared/DetectionEngine.swift`，纯逻辑可跑测试
-- 版本：3.0.2（Build 5）· 最低 iOS 17 · 仅 iPhone 竖屏
+- 版本：3.0.3（Build 6）· 最低 iOS 17 · 仅 iPhone 竖屏
 
 ---
 
@@ -43,12 +43,17 @@
 - **打开直播间**：粘贴整段分享文案或链接，自动识别平台；**打开前只显示平台，用链接打开过之后才显示主播昵称**（从历史记录回查），解析不到昵称时列表显示「直播间 · 房间短码」。平台覆盖：抖音 / 快手 / 小红书 / 淘宝 / **视频号**（原天猫已换成视频号，通过微信打开）/ 哔哩哔哩。
 - **最近盯过**：平台头像 + 昵称（或备注）+ 平台 + 上次打开时间；支持打开、修改备注、复制链接、移除、查看全部。
 - **本机应用**：2 列卡片，URL Scheme + `LSApplicationQueriesSchemes` 检测是否安装（视频号用 `weixin://`，未安装跳 App Store 搜「微信」）。
-- **设置**：外观 + 下播提醒（循环响铃 / 提醒铃声 / 振动 / 全屏闹钟）+ 识别（确认次数 1–5、确认时长 0–8 秒、开播确认提醒、保持屏幕常亮）+ 工具（识别自检、测试下播提醒、识别记录、清空最近链接、恢复默认）。
+- **设置**：外观 + 下播提醒（循环响铃 / 提醒铃声 / 振动 / 全屏闹钟 / **来电式全屏提醒**）+ 识别（确认次数 1–5、确认时长 0–8 秒、开播确认提醒、保持屏幕常亮）+ 工具（识别自检、测试下播提醒、识别记录、清空最近链接、恢复默认）。
 - **提醒铃声**：来电铃声（默认）/ 经典电话铃 / 警笛 / 自定义。
   - **来电铃声**：通知使用 **系统默认来电铃声**（`UNNotificationSound.defaultRingtone`），App 内循环播放新合成的 4 秒来电铃音 `alarm_ring.wav`；经典电话铃 / 警笛同理（通知用同名内置音频，`alarm_classic.wav` / `alarm_siren.wav`）。
   - 说明：iOS 不开放系统来电铃声文件给第三方 App 循环播放，所以「通知」响声是系统来电铃声，「App 内循环」是内置的来电风格铃音，两者一起响到滑动停止。
   - 自定义：通过系统文件选择器选 `.audio`（m4a / mp3 / wav / caf / aiff，≤ 25 MB），复制到 App Support 并校验可播放；wav / caf / aiff 会同步到 `Library/Sounds` 供通知当铃声播放，其它格式的通知回退系统来电铃声。
 - **全屏下播提醒**：红橙渐变 + 呼吸光环 + 响铃计时，底部为**滑动停止**——白色圆形滑块从最左拖到最右（≥ 80%）松手才停，未到终点自动回弹；停止后自动结束本轮盯播。3.0.1 修复了装饰光晕把内容撑到 520pt 宽、导致两侧被屏幕裁切的问题（光晕已移入 background，内容严格按屏幕宽度居中）。
+- **后台 / 锁屏的来电式全屏提醒（3.0.3，设置可关）**：普通 App 在后台不能自己弹回前台，只能出通知横幅。开启后，下播时若人还在别的 App 里或已锁屏，会用 **CallKit 上报一个「来电」**，由系统在任意界面之上全屏弹出「直播已结束」：
+  - 点**接听** → 系统把盯播带到前台，继续显示自定义全屏提醒（滑动停止）；
+  - 点**拒绝** → 视为已处理，停止本轮提醒并结束盯播；
+  - 自己切回 App / 点通知 → 来电界面自动收起，交给自定义全屏页；
+  - 系统来电界面自带的铃声设为静音 `silence.wav`，真正响铃仍由 `AlarmPlayer` 循环播放所选铃声（静音键下也响）；另加 1.2 秒一次的音频看门狗，被系统来电 / 真电话打断后自动换 `mixWithOthers` 重新起播。
 - **识别自检**：相册选图（PhotosPicker）/ 内置样例图 / 输入文字模拟 OCR，给出判定、命中位置、顶部文字与全部识别文字；只判定不响铃、不存图。
 - **App 图标**（支付宝蓝科技风）、**铃声**、**静音保活音频**、**自检样例图** 都由 `tools/gen_assets.py` 生成。
 
@@ -99,9 +104,11 @@ DingBo.app
      └── BroadcastSampleHandler.swift  约 0.9s 一帧 → 缩到 1080 → OCR → 状态机 → 回传
 ```
 
-宿主 `AppStore` 收到事件后更新界面、记录日志、触发提醒；切到直播 App 后靠循环播放 `silence.wav`（`.playback` + `.mixWithOthers`）保活；确认下播时切换为 `.playback` 播放铃声（静音键下也响；系统默认 / 自定义 / 内置统一走 `AlarmPlayer.startTone`）+ 每秒振动 + `timeSensitive` 本地通知。前台由 `AlarmView` 全屏展示，后台点通知回到 App 即见全屏提醒。
+宿主 `AppStore` 收到事件后更新界面、记录日志、触发提醒；切到直播 App 后靠循环播放 `silence.wav`（`.playback` + `.mixWithOthers`）保活；确认下播时切换为 `.playback` 播放铃声（静音键下也响）+ 每秒振动 + `timeSensitive` 本地通知；若此时 App 不在前台且开了「来电式全屏提醒」，再用 `CallAlarm`（CallKit）上报一个无声来电全屏弹出。前台由 `AlarmView` 全屏展示；后台点通知或接听来电回到 App 即见全屏提醒。闹钟播放带 1.2 秒一次的音频看门狗（`AlarmPlayer.healAudioIfNeeded`），音频会话被系统打断会自动重播。
 
-事件字段（`BusEvent`）：`t`（ready / cfgReq / scan / live / ended / stopped / paused / resumed / cfg / stop）、`phase`、`label`、`snippet`、`matched`、`zone`（top / full）、`scans`、`hits`、`need`、`count`、`seconds`。
+通知名协议见 `BusName`（`gdb3.*`），负载不进通知名，状态由宿主按收到的事件自行还原：
+- 扩展 → 宿主：`ready`、`scan`、`live`、`rv.top` / `rv.full`、`rv.cancel`、`end.top` / `end.full`、`paused`、`resumed`、`stopped`、`cfgreq`
+- 宿主 → 扩展：`cmd.stop`、`cfg.cnt.1…5`、`cfg.sec.0…8`
 
 ### 文件索引
 
@@ -112,7 +119,9 @@ DingBo.app
 | `ios/DingBoBroadcast/*` | 屏幕广播扩展 |
 | `ios/DingBo/State/AppStore.swift` | 宿主状态机：扩展事件、提醒、外观模式、链接、历史、设置、自定义铃声 |
 | `ios/DingBo/Services/LinkParser.swift` | 链接 / 昵称解析、平台定义（含视频号）、RoomLink |
-| `ios/DingBo/Services/AlarmPlayer.swift` | 后台保活、铃声（来电 / 经典 / 警笛 / 自定义）、振动、试听、`RingtoneStore`（App Support + Library/Sounds） |
+| `ios/DingBo/Services/AlarmPlayer.swift` | 后台保活、铃声（来电 / 经典 / 警笛 / 自定义）、振动、试听、音频看门狗、`RingtoneStore`（App Support + Library/Sounds） |
+| `ios/DingBo/Services/CallAlarm.swift` | 来电式全屏提醒（CallKit）：后台上报来电、接听 / 拒绝回调、收起界面 |
+| `ios/DingBo/Services/NotificationService.swift` | 本地通知（普通 / 时间敏感），通知铃声映射 |
 | `ios/DingBo/Views/*` | 首页、本机应用、设置（含屏幕识别诊断）、自检、识别记录、使用说明、全屏提醒（`SlideToStop`）、开始盯播引导遮罩 |
 | `ios/DingBo/Models/Models.swift` | 设置、外观模式 `ThemeMode`、铃声 `Ringtone`、日志 |
 | `ios/DingBo/Theme/Theme.swift` | 动态配色（浅 / 深）、卡片、按钮、开关 / 步进行等设计系统 |
@@ -129,9 +138,9 @@ DingBo.app
 
 1. `swiftc` 跑引擎与链接解析自检（失败直接停止）
 2. `xcodegen generate` → `xcodebuild build`（无签名，Release，iphoneos）
-3. 打包 `DingBo-3.0.2-unsigned.ipa` 并上传 artifact
+3. 打包 `DingBo-3.0.3-unsigned.ipa` 并上传 artifact
 
-本仓库最近一次成功构建的 IPA 同时放在 `dist/DingBo-3.0.2-unsigned.ipa`。
+本仓库最近一次成功构建的 IPA 同时放在 `dist/DingBo-3.0.3-unsigned.ipa`。
 
 安装：Windows 用 Sideloadly + 自己的 Apple ID 自签后装到 iPhone（或在 Mac 用 Xcode 打开 `ios/DingBo.xcodeproj` 选个人团队真机运行）。免费账号 7 天过期，重新签名即可；本 App 数据都在本机 UserDefaults / Application Support，重新签名覆盖安装不丢设置、最近链接和自定义铃声。
 
@@ -153,16 +162,18 @@ DingBo.app
 1. 每次盯播都要手动确认系统屏幕广播；停止录屏或锁屏后检测结束。
 2. 没有跨 App 悬浮窗；离开 App 后状态在通知、灵动岛录屏计时里。
 3. 响铃音量 = 媒体音量，App 无法替用户调大；静音键不影响。
-4. 「全屏闹钟」只在 App 处于前台时显示；在直播 App 里是响铃 + 振动 + 通知，点通知回到全屏提醒。
-5. iOS 不开放系统来电铃声文件给第三方 App：通知使用系统默认来电铃声（`defaultRingtone`），App 内循环的是内置来电风格铃音；「自定义」可导入自己的音频（受系统文件选择器与音频解码支持限制，wav / caf / aiff 才能同时用于通知）。
-6. 系统「直播屏幕」选择器若列出多个 App，必须手动选中「盯播」；若列表里没有「盯播」，属于扩展未注册成功（签名 / 缓存问题）：先看设置 → 工具 → 屏幕识别诊断，再重启手机或用 Sideloadly 重装（不要改 Bundle ID、不要勾选 Remove Extensions）。
-7. 竖屏识别对位置最敏感；横屏直播帧只走整屏兜底规则。
-8. 自签（免费 Apple ID）7 天过期，过期后重新签名安装即可。
+4. 「全屏闹钟」只在 App 处于前台时显示；在别的 App / 锁屏时用「来电式全屏提醒」（CallKit）弹出系统来电样式界面，可关闭；系统若因勿扰模式拒绝上报名下来电，会退回通知 + 响铃。
+5. 屏幕识别占用 iOS 唯一一个屏幕采集会话（ReplayKit 屏幕广播）：盯播期间无法同时用控制中心的「屏幕录制」或直播 App 里的录屏 / 高光录制；需要录高光时请用另一台设备录，或等后续版本提供「链接轮询不占录屏」/「盯播顺便录制」方案。
+6. iOS 不开放系统来电铃声文件给第三方 App：通知使用系统默认来电铃声（`defaultRingtone`），App 内循环的是内置来电风格铃音；「自定义」可导入自己的音频（受系统文件选择器与音频解码支持限制，wav / caf / aiff 才能同时用于通知）。
+7. 系统「直播屏幕」选择器若列出多个 App，必须手动选中「盯播」；若列表里没有「盯播」，属于扩展未注册成功（签名 / 缓存问题）：先看设置 → 工具 → 屏幕识别诊断，再重启手机或用 Sideloadly 重装（不要改 Bundle ID、不要勾选 Remove Extensions）。
+8. 竖屏识别对位置最敏感；横屏直播帧只走整屏兜底规则。
+9. 自签（免费 Apple ID）7 天过期，过期后重新签名安装即可。
 
 ---
 
 ## 版本
 
+- **3.0.3**（Build 6）— 2027-01-01：新增**后台 / 锁屏「来电式全屏提醒」**（CallKit，设置 → 下播提醒里可关）：接听进盯播、拒绝停止提醒；闹钟加音频看门狗，被系统打断后自动重播；`DetectionSettings` 改为逐项解码，后续加设置项不再整份丢配置。
 - **3.0.2**（Build 5）— 2027-01-01：**根治跨进程通信**——Darwin 通知改固定名协议（原先匿名观察者永远收不到回调），修复「一直停在等待开始」以及「停止后录屏还在占用」；扩展确认下播后每 2 秒重发提醒防止漏收；宿主收到画面可自动接管已在运行的扩展。
 - **3.0.1**（Build 4）— 2027-01-01：开始盯播时显示等待引导卡、动态匹配扩展 Bundle ID、设置里新增「屏幕识别诊断」；铃声改为**来电铃声（通知用系统默认来电铃声）/ 经典电话铃 / 警笛 / 自定义**；修复全屏提醒因装饰光晕撑开导致界面两侧被裁切；扩展显示名改为「盯播」。
 - **3.0.0**（Build 3）— 2027-01-01：SwiftUI 重写 + 引擎重写（顶部「直播已结束」横幅优先 + 整屏兜底、不再依赖先看到直播中）；**简约科技 / 支付宝蓝**、**浅色 / 深色 / 跟随系统**、天猫 → **视频号**、提醒改为**滑动停止**、**链接打开后才显示主播昵称**。
