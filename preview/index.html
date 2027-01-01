@@ -1,241 +1,329 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>盯播 3.0 · 界面重设计预览</title>
+<title>盯播 3.0 · 界面重设计预览（浅色 / 深色）</title>
 <style>
   :root {
-    --bg: #07080C;
-    --text: #F5F6FA;
-    --t2: #9AA1B2;
-    --t3: #636B7C;
-    --amber: #FFB45C;
-    --coral: #FF6B5B;
-    --red: #FF453A;
-    --violet: #9387FF;
-    --mint: #4FE0B0;
-    --stroke: rgba(255,255,255,.085);
-    --card1: rgba(255,255,255,.075);
-    --card2: rgba(255,255,255,.038);
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+
+    /* ===== 浅色主题（默认，参考支付宝） ===== */
+    --bg: #F2F5FA;
+    --view-glow-1: rgba(22,119,255,.09);
+    --view-glow-2: rgba(0,166,255,.06);
+    --text: #0D1A2B;
+    --t2: #5A6B80;
+    --t3: #91A0B4;
+    --accent: #1677FF;
+    --accent-hi: #3D98FF;
+    --cyan: #00A6FF;
+    --warning: #FF8A00;
+    --success: #00B578;
+    --danger: #FA2C19;
+    --card: #FFFFFF;
+    --card-2: #FFFFFF;
+    --hero-1: #FFFFFF;
+    --hero-2: #F6F9FF;
+    --elev: #FFFFFF;
+    --field: #F2F6FC;
+    --stroke: rgba(18,51,95,.085);
+    --stroke-strong: rgba(18,51,95,.16);
+    --track: rgba(18,51,95,.08);
+    --fill: #EDF3FB;
+    --fill-strong: #E2ECF9;
+    --shadow: 0 16px 36px -18px rgba(25,75,143,.20), 0 2px 6px rgba(25,75,143,.04);
+    --tile-shadow: 0 14px 30px -16px rgba(25,75,143,.18);
+    --tabbar: rgba(255,255,255,.90);
+    --phone-bezel: #E5ECF5;
+    --frame-shadow: 0 0 0 1px rgba(18,51,95,.10), 0 0 0 8px var(--phone-bezel), 0 34px 74px -26px rgba(25,75,143,.34);
+
+    --page-bg: #EEF2F8;
+    --page-glow-1: rgba(22,119,255,.10);
+    --page-glow-2: rgba(0,166,255,.08);
+    --page-t2: #5A6B80;
+    --page-t3: #8C9AB0;
+    --page-card: #FFFFFF;
+    --page-stroke: rgba(18,51,95,.08);
+    --page-chip: #FFFFFF;
   }
+
+  html[data-theme="dark"] {
+    /* ===== 深色主题 ===== */
+    --bg: #080C14;
+    --view-glow-1: rgba(47,139,255,.22);
+    --view-glow-2: rgba(0,166,255,.11);
+    --text: #F2F5FA;
+    --t2: #9BA8BC;
+    --t3: #64718A;
+    --accent: #4A96FF;
+    --accent-hi: #74B4FF;
+    --cyan: #3CC2FF;
+    --warning: #FFB04D;
+    --success: #2BD3A0;
+    --danger: #FF6257;
+    --card: #172130;
+    --card-2: #101724;
+    --hero-1: #152034;
+    --hero-2: #0C1320;
+    --elev: #1A2436;
+    --field: #0A111C;
+    --stroke: rgba(255,255,255,.08);
+    --stroke-strong: rgba(255,255,255,.16);
+    --track: rgba(255,255,255,.08);
+    --fill: rgba(255,255,255,.06);
+    --fill-strong: rgba(255,255,255,.11);
+    --shadow: 0 22px 44px -20px rgba(0,0,0,.6);
+    --tile-shadow: 0 20px 40px -20px rgba(0,0,0,.55);
+    --tabbar: rgba(8,12,20,.90);
+    --phone-bezel: #111927;
+    --frame-shadow: 0 0 0 1px rgba(255,255,255,.10), 0 0 0 8px var(--phone-bezel), 0 40px 84px -26px rgba(0,0,0,.88);
+
+    --page-bg: #070B12;
+    --page-glow-1: rgba(47,139,255,.18);
+    --page-glow-2: rgba(0,166,255,.10);
+    --page-t2: #9BA8BC;
+    --page-t3: #64718A;
+    --page-card: #111927;
+    --page-stroke: rgba(255,255,255,.08);
+    --page-chip: rgba(255,255,255,.05);
+  }
+
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
-  html { background: #06070A; }
+  html { background: var(--page-bg); }
   body {
     font-family: var(--font);
     color: var(--text);
     background:
-      radial-gradient(900px 520px at 12% -6%, rgba(255,138,76,.13), transparent 70%),
-      radial-gradient(900px 620px at 96% 18%, rgba(108,99,255,.13), transparent 70%),
-      #06070A;
+      radial-gradient(900px 520px at 12% -6%, var(--page-glow-1), transparent 70%),
+      radial-gradient(900px 620px at 96% 18%, var(--page-glow-2), transparent 70%),
+      var(--page-bg);
     min-height: 100vh;
-    padding: 48px 16px 90px;
+    padding: 46px 16px 90px;
+    transition: background .25s ease, color .25s ease;
   }
   .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
   .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 
   /* ---------- page header ---------- */
   .page { max-width: 1360px; margin: 0 auto; }
-  .page-head { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-bottom: 14px; }
-  .appicon { width: 86px; height: 86px; border-radius: 21px; box-shadow: 0 20px 44px -12px rgba(255,110,80,.4), 0 0 0 1px rgba(255,255,255,.1); flex: none; }
-  .pt-title { font-size: 44px; font-weight: 800; letter-spacing: .5px; line-height: 1.1; }
-  .pt-title span { color: var(--amber); }
-  .pt-sub { margin-top: 8px; font-size: 15px; color: var(--t2); letter-spacing: .2px; }
-  .pt-chips { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; max-width: 640px; justify-content: flex-end; }
-  .chip { padding: 8px 13px; border-radius: 999px; background: rgba(255,255,255,.055); border: 1px solid var(--stroke); font-size: 12.5px; font-weight: 600; color: var(--t2); white-space: nowrap; }
+  .page-head { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .appicon { width: 84px; height: 84px; border-radius: 20px; flex: none;
+    box-shadow: 0 18px 40px -12px rgba(22,119,255,.5), 0 0 0 1px rgba(255,255,255,.12); }
+  .pt-title { font-size: 42px; font-weight: 800; letter-spacing: .4px; line-height: 1.08; color: var(--text); }
+  .pt-title span { color: var(--accent); }
+  .pt-sub { margin-top: 8px; font-size: 14.5px; color: var(--page-t2); letter-spacing: .2px; }
+  .themebar { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .themebar .lbl { font-size: 12.5px; color: var(--page-t3); font-weight: 600; margin-right: 2px; }
+  .tbtn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; cursor: pointer; font-family: inherit;
+    font-size: 13px; font-weight: 700; color: var(--page-t2); background: var(--page-card); border: 1px solid var(--page-stroke); transition: all .18s ease; }
+  .tbtn .ic { width: 14px; height: 14px; }
+  .tbtn.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--accent-hi), var(--accent));
+    box-shadow: 0 12px 24px -10px rgba(22,119,255,.6); }
+  .pt-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .chip { padding: 7px 12px; border-radius: 999px; background: var(--page-chip); border: 1px solid var(--page-stroke); font-size: 12.5px; font-weight: 600; color: var(--page-t2); white-space: nowrap; }
   .chip b { color: var(--text); font-weight: 700; }
-  .page-note { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.07); display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; font-size: 12.5px; color: var(--t3); line-height: 1.6; }
-  .page-note b { color: var(--t2); font-weight: 600; }
+  .page-note { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--page-stroke); display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; font-size: 12.5px; color: var(--page-t3); line-height: 1.6; }
+  .page-note b { color: var(--page-t2); font-weight: 600; }
 
   /* ---------- shot grid ---------- */
-  .frames { margin-top: 42px; display: flex; flex-wrap: wrap; gap: 46px 26px; justify-content: center; align-items: flex-start; }
+  .frames { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 46px 26px; justify-content: center; align-items: flex-start; }
   .shot { display: flex; flex-direction: column; align-items: center; gap: 15px; }
-  .cap { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: var(--t2); letter-spacing: .2px; }
-  .cap b { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; color: var(--amber); font-weight: 700; letter-spacing: .5px; }
+  .cap { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: var(--page-t2); letter-spacing: .2px; text-align: center; }
+  .cap b { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; color: var(--accent); font-weight: 700; letter-spacing: .5px; }
 
   /* ---------- phone shell ---------- */
-  .phone { width: 390px; height: 844px; border-radius: 54px; background: #000; position: relative; overflow: hidden; flex: none;
-    box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 0 0 8px #101116, 0 0 0 9px rgba(255,255,255,.09), 0 44px 90px -24px rgba(0,0,0,.85); }
+  .phone { width: 390px; height: 844px; border-radius: 54px; background: var(--bg); position: relative; overflow: hidden; flex: none;
+    box-shadow: var(--frame-shadow); transition: background .25s ease; }
   .view { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
     background:
-      radial-gradient(480px 380px at 6% 0%, rgba(255,138,76,.16), transparent 70%),
-      radial-gradient(540px 440px at 100% 74%, rgba(108,99,255,.15), transparent 70%),
-      var(--bg); }
-  .status { height: 54px; flex: none; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 2px 27px 0 33px; z-index: 6; }
+      radial-gradient(480px 380px at 6% 0%, var(--view-glow-1), transparent 70%),
+      radial-gradient(540px 440px at 100% 74%, var(--view-glow-2), transparent 70%),
+      var(--bg);
+    transition: background .25s ease; }
+  .status { height: 54px; flex: none; position: relative; display: flex; align-items: center; justify-content: space-between; padding: 2px 27px 0 33px; z-index: 6; color: var(--text); }
   .status .time { font-size: 16px; font-weight: 700; letter-spacing: .3px; }
-  .island { position: absolute; left: 50%; top: 11px; transform: translateX(-50%); width: 104px; height: 31px; border-radius: 999px; background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); display: flex; align-items: center; justify-content: center; gap: 7px; }
+  .sicons { display: flex; align-items: center; gap: 5px; }
+  .battery { width: 24px; height: 12px; border-radius: 3.6px; border: 1.5px solid currentColor; opacity: .9; padding: 1.5px; display: flex; align-items: center; }
+  .battery i { display: block; height: 100%; width: 72%; border-radius: 1.5px; background: currentColor; }
+  .island { position: absolute; left: 50%; top: 11px; transform: translateX(-50%); width: 104px; height: 31px; border-radius: 999px; background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; gap: 7px; }
   .island.rec { width: 148px; justify-content: flex-start; padding: 0 13px; font-size: 11px; font-weight: 700; color: #FF5A52; letter-spacing: .4px; }
   .reddot { width: 9px; height: 9px; border-radius: 50%; background: #FF453A; box-shadow: 0 0 0 3px rgba(255,69,58,.18); flex: none; }
-  .sicons { display: flex; align-items: center; gap: 5px; }
-  .battery { width: 24px; height: 12px; border-radius: 3.6px; border: 1.5px solid rgba(255,255,255,.5); padding: 1.5px; display: flex; align-items: center; }
-  .battery i { display: block; height: 100%; width: 72%; border-radius: 1.5px; background: #fff; }
   .content { flex: 1; min-height: 0; overflow: hidden; padding: 4px 18px 0; position: relative; z-index: 2; }
 
   /* ---------- tab bar ---------- */
   .tabbar { height: 84px; flex: none; position: relative; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 10px;
-    background: linear-gradient(180deg, rgba(12,13,18,.78), rgba(8,9,13,.97)); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-    border-top: 1px solid rgba(255,255,255,.07); }
+    background: var(--tabbar); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-top: 1px solid var(--stroke); transition: background .25s ease; }
   .tab { width: 76px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: var(--t3); }
   .tab .ic { width: 22px; height: 22px; }
-  .tab.on { color: var(--amber); }
-  .homebar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.85); }
+  .tab.on { color: var(--accent); }
+  .homebar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: var(--text); opacity: .72; z-index: 6; }
 
   /* ---------- home ---------- */
   .hhead { display: flex; align-items: center; justify-content: space-between; padding: 5px 0 16px; }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .brand-tile { width: 40px; height: 40px; border-radius: 12.5px; background: linear-gradient(135deg,#FFC56B,#FF6B5B); display: grid; place-items: center; color: #1B0F06; flex: none; }
+  .brand-tile { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, var(--accent-hi), var(--accent)); display: grid; place-items: center; color: #fff; flex: none;
+    box-shadow: 0 10px 20px -8px rgba(22,119,255,.55); }
   .brand-tile .ic { width: 19px; height: 19px; stroke-width: 2.4; }
-  .brand-name { font-size: 25px; font-weight: 800; line-height: 1.05; letter-spacing: .5px; }
+  .brand-name { font-size: 25px; font-weight: 800; line-height: 1.05; letter-spacing: .5px; color: var(--text); }
   .brand-sub { font-size: 11.5px; font-weight: 500; color: var(--t3); margin-top: 3px; }
-  .pillbtn { display: inline-flex; align-items: center; gap: 5px; padding: 9px 13px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--stroke); font-size: 13px; font-weight: 700; }
+  .pillbtn { display: inline-flex; align-items: center; gap: 5px; padding: 9px 13px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
   .pillbtn .ic { width: 13px; height: 13px; stroke-width: 2.2; }
 
-  .hero { position: relative; border-radius: 34px; padding: 20px; overflow: hidden;
-    background: linear-gradient(180deg, #1B1E2B 0%, #0C0E15 100%);
-    border: 1px solid rgba(255,255,255,.085);
-    box-shadow: 0 30px 50px -24px rgba(0,0,0,.7); }
+  .hero { --phase: var(--accent); position: relative; border-radius: 32px; padding: 20px; overflow: hidden;
+    background: linear-gradient(180deg, var(--hero-1) 0%, var(--hero-2) 100%);
+    border: 1px solid color-mix(in srgb, var(--phase) 22%, var(--stroke));
+    box-shadow: var(--shadow); transition: background .25s ease; }
+  .hero.review { --phase: var(--warning); }
   .hero::before { content: ""; position: absolute; width: 360px; height: 360px; left: 50%; top: 46px; transform: translateX(-50%); border-radius: 50%;
-    background: radial-gradient(circle, rgba(255,180,92,.2), transparent 68%); filter: blur(14px); pointer-events: none; }
-  .hero.violet { border-color: rgba(147,135,255,.5);
-    background: linear-gradient(180deg, #1E1D33 0%, #0D0D18 100%); }
-  .hero.violet::before { background: radial-gradient(circle, rgba(147,135,255,.26), transparent 68%); }
+    background: radial-gradient(circle, color-mix(in srgb, var(--phase) 13%, transparent), transparent 68%); filter: blur(14px); pointer-events: none; }
   .hero-in { position: relative; z-index: 1; }
   .hero-top { display: flex; align-items: center; justify-content: space-between; }
-  .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: var(--t2); background: rgba(255,255,255,.07); }
+  .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: var(--t2); background: var(--fill); }
   .status-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-  .status-pill.violet { color: var(--violet); background: rgba(147,135,255,.14); }
+  .status-pill.review { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
   .hero-meta { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--t3); }
   .hero-meta .ic { width: 12px; height: 12px; }
 
   .dial { position: relative; width: 236px; height: 236px; margin: 14px auto 12px; }
-  .dial .track { position: absolute; inset: 11px; border-radius: 50%; border: 11px solid rgba(255,255,255,.07); }
+  .dial::before { content: ""; position: absolute; inset: 20px; border-radius: 50%;
+    background: radial-gradient(circle, var(--track), transparent 72%); }
+  .dial .track { position: absolute; inset: 11px; border-radius: 50%; border: 11px solid var(--track); }
   .dial .arc { position: absolute; inset: 11px; border-radius: 50%;
-    background: conic-gradient(from 0deg, rgba(255,180,92,0), rgba(255,180,92,.55) 86deg, #FFB45C 128deg, rgba(255,180,92,0) 129deg);
+    background: conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, var(--phase) 55%, transparent) 84deg, var(--phase) 126deg, transparent 127deg);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
     mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
     animation: spin 9s linear infinite; }
-  .dial.violet .arc { background: conic-gradient(from 0deg, rgba(147,135,255,0), rgba(147,135,255,.55) 66deg, #9387FF 100deg, rgba(147,135,255,0) 101deg); animation-duration: 2.3s; }
+  .dial.review { --phase: var(--warning); }
+  .dial.review .arc { animation-duration: 2.3s;
+    background: conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, var(--phase) 55%, transparent) 64deg, var(--phase) 98deg, transparent 99deg); }
   @keyframes spin { to { transform: rotate(360deg); } }
   .dial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
   .dial-ic { width: 25px; height: 25px; stroke-width: 2.2; color: var(--t3); }
-  .dial-title { font-size: 29px; font-weight: 800; line-height: 1.08; letter-spacing: .6px; }
+  .dial.review .dial-ic { color: var(--warning); }
+  .dial-title { font-size: 29px; font-weight: 800; line-height: 1.08; letter-spacing: .6px; color: var(--text); }
   .dial-sub { font-size: 11.5px; font-weight: 600; color: var(--t3); white-space: nowrap; }
-  .dial.violet .dial-ic, .dial.violet .dial-sub { color: var(--violet); }
+  .dial.review .dial-sub { color: var(--warning); }
   .dial-time { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; font-weight: 700; color: var(--t3); margin-top: 1px; }
 
-  .roomline { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 16px; background: rgba(255,255,255,.045); }
-  .rl-t { font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 262px; }
+  .roomline { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 15px; background: var(--fill); }
+  .rl-t { font-size: 14px; font-weight: 700; line-height: 1.2; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 262px; }
   .rl-s { font-size: 11px; color: var(--t3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .cta { width: 100%; height: 58px; border-radius: 19.5px; border: none; font-family: inherit; cursor: default;
-    background: linear-gradient(135deg,#FFC56B,#FF6B5B); color: #1B0F06; font-size: 16.5px; font-weight: 800;
+  .cta { width: 100%; height: 58px; border-radius: 18.5px; border: none; cursor: default;
+    background: linear-gradient(135deg, var(--accent-hi), var(--accent)); color: #fff; font-size: 16.5px; font-weight: 700;
     display: flex; align-items: center; justify-content: center; gap: 8px;
-    box-shadow: 0 16px 34px -12px rgba(255,122,85,.5); margin-top: 14px; }
+    box-shadow: 0 16px 34px -12px rgba(22,119,255,.55); margin-top: 14px; }
   .cta .ic { width: 17px; height: 17px; stroke-width: 2.3; }
-  .cta.sm { height: 54px; border-radius: 18px; margin-top: 0; font-size: 16px; }
-  .cta.violet-btn { background: linear-gradient(135deg,#9B8FFF,#6C63FF); color: #fff; box-shadow: 0 16px 34px -12px rgba(108,99,255,.5); margin-top: 0; height: 52px; border-radius: 17px; }
+  .cta.sm { height: 54px; border-radius: 17px; margin-top: 0; font-size: 16px; }
   .cta-row { display: flex; gap: 10px; margin-top: 14px; }
-  .obtn { flex: none; width: 112px; height: 54px; border-radius: 18px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); color: rgba(255,255,255,.92);
-    font-family: inherit; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; }
+  .obtn { flex: none; width: 112px; height: 54px; border-radius: 17px; background: var(--fill); border: 1px solid var(--stroke-strong); color: var(--text);
+    font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; }
   .obtn .ic { width: 13px; height: 13px; }
   .hint { margin-top: 10px; text-align: center; font-size: 12px; line-height: 1.55; font-weight: 500; color: var(--t3); }
-  .linkish { margin-top: 10px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--t2); text-decoration: underline; text-underline-offset: 3px; }
-  .signal { margin-top: 10px; text-align: center; font-size: 12px; font-weight: 500; color: var(--violet); line-height: 1.45; }
+  .linkish { margin-top: 10px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .signal { margin-top: 10px; text-align: center; font-size: 12px; font-weight: 500; color: var(--warning); line-height: 1.45; }
 
   .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 4px 12px; }
-  .sec-head b { font-size: 19px; font-weight: 800; letter-spacing: .2px; }
+  .sec-head b { font-size: 18px; font-weight: 800; letter-spacing: .2px; color: var(--text); }
   .sec-head em { font-style: normal; font-size: 12.5px; font-weight: 500; color: var(--t3); }
-  .card { background: linear-gradient(145deg, var(--card1), var(--card2)); border: 1px solid var(--stroke); border-radius: 26px; padding: 18px; }
+  .card { background: linear-gradient(145deg, var(--card), var(--card-2)); border: 1px solid var(--stroke); border-radius: 24px; padding: 18px; box-shadow: var(--shadow); transition: background .25s ease; }
 
   /* palette avatars */
   .pavatar { width: 48px; height: 48px; border-radius: 14.4px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 21px; flex: none;
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 8px 16px -8px rgba(0,0,0,.25); }
   .pavatar.sm { width: 30px; height: 30px; border-radius: 9px; font-size: 13px; }
   .pavatar.xs { width: 28px; height: 28px; border-radius: 8.4px; font-size: 12px; }
   .pavatar.md { width: 42px; height: 42px; border-radius: 12.6px; font-size: 18px; }
-  .pavatar.lg { width: 40px; height: 40px; border-radius: 12px; font-size: 17px; }
-  .douyin { background: linear-gradient(145deg,#2C3040,#0B0C12); }
-  .kuaishou { background: linear-gradient(145deg,#FF7A2F,#F04300); }
+  .douyin { background: linear-gradient(145deg,#333A4B,#0B0D13); }
+  .kuaishou { background: linear-gradient(145deg,#FF8A3D,#F24B00); }
   .xhs { background: linear-gradient(145deg,#FF5A78,#E41E46); }
   .taobao { background: linear-gradient(145deg,#FF9838,#FF5000); }
-  .tmall { background: linear-gradient(145deg,#FF4D5E,#C2000F); }
+  .channels { background: linear-gradient(145deg,#2BD67B,#07A85A); }
   .bili { background: linear-gradient(145deg,#FF9DBB,#F25E8D); }
 
   /* ---------- room input ---------- */
-  .editor { background: #0A0C12; border: 1px solid var(--stroke); border-radius: 18px; padding: 13px 14px; font-size: 15px; line-height: 1.55; color: var(--text); min-height: 102px; }
-  .editor .url { color: #C9CEDB; }
+  .editor { background: var(--field); border: 1px solid var(--stroke); border-radius: 17px; padding: 13px 14px; font-size: 15px; line-height: 1.55; color: var(--text); min-height: 100px; }
+  .editor .url { color: var(--t2); }
   .chiprow { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
   .parsed { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
-  .parsed .t { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 178px; }
-  .parsed .s { font-size: 10.5px; font-weight: 500; color: var(--mint); margin-top: 1px; }
-  .paste { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 9px 13px; border-radius: 999px; background: rgba(255,255,255,.09); border: 1px solid var(--stroke); font-size: 13.5px; font-weight: 700; }
+  .parsed .t { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 178px; color: var(--text); }
+  .parsed .s { font-size: 10.5px; font-weight: 500; margin-top: 1px; color: var(--accent); white-space: nowrap; }
+  .parsed .s.ok { color: var(--success); }
+  .paste { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 9px 13px; border-radius: 999px; background: var(--fill-strong); border: 1px solid var(--stroke); font-size: 13.5px; font-weight: 700; color: var(--text); }
   .paste .ic { width: 12px; height: 12px; stroke-width: 2.2; }
-  .support { margin-top: 12px; font-size: 12px; line-height: 1.5; color: var(--t3); }
 
   /* ---------- recent rooms ---------- */
   .rooms { padding: 8px; }
   .room { display: flex; align-items: center; gap: 12px; padding: 10px 8px; position: relative; }
-  .room + .room::before { content: ""; position: absolute; left: 62px; right: 0; top: 0; height: 1px; background: rgba(255,255,255,.06); }
+  .room + .room::before { content: ""; position: absolute; left: 62px; right: 0; top: 0; height: 1px; background: var(--stroke); }
   .room .info { flex: 1; min-width: 0; }
-  .room .name { display: flex; align-items: center; gap: 6px; font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .room .name { display: flex; align-items: center; gap: 6px; font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; color: var(--text); }
   .room .name em { font-style: normal; font-size: 12px; font-weight: 500; color: var(--t3); }
   .room .meta { font-size: 12px; color: var(--t3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .room .dotamber { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); flex: none; }
+  .room .dotamber { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
   .room .more { width: 36px; height: 40px; display: grid; place-items: center; color: var(--t3); flex: none; }
   .room .more .ic { width: 18px; height: 18px; }
-  .morebtn { display: flex; align-items: center; gap: 4px; margin: 10px 0 0 6px; font-size: 13px; font-weight: 700; color: var(--amber); }
+  .morebtn { display: flex; align-items: center; gap: 4px; margin: 10px 0 0 6px; font-size: 13px; font-weight: 700; color: var(--accent); }
   .morebtn .ic { width: 10px; height: 10px; stroke-width: 2.8; }
   .footchips { display: flex; gap: 10px; margin-top: 18px; }
-  .footchip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 13px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid var(--stroke); font-size: 13px; font-weight: 600; color: var(--t2); }
+  .footchip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 13px; border-radius: 999px; background: var(--fill); border: 1px solid var(--stroke); font-size: 13px; font-weight: 600; color: var(--t2); }
   .footchip .ic { width: 12px; height: 12px; }
 
   /* ---------- apps ---------- */
-  .big-title { font-size: 30px; font-weight: 800; letter-spacing: .3px; }
+  .big-title { font-size: 30px; font-weight: 800; letter-spacing: .3px; color: var(--text); }
   .big-sub { font-size: 13.5px; font-weight: 500; color: var(--t2); line-height: 1.5; margin-top: 6px; }
-  .tipcard { display: flex; align-items: center; gap: 11px; margin-top: 18px; padding: 14px; border-radius: 20px; background: linear-gradient(145deg, var(--card1), var(--card2)); border: 1px solid var(--stroke); }
-  .tipicon { width: 36px; height: 36px; border-radius: 11px; background: rgba(79,224,176,.14); color: var(--mint); display: grid; place-items: center; flex: none; }
+  .tipcard { display: flex; align-items: center; gap: 11px; margin-top: 18px; padding: 14px; border-radius: 20px; background: linear-gradient(145deg, var(--card), var(--card-2)); border: 1px solid var(--stroke); box-shadow: var(--shadow); }
+  .tipicon { width: 36px; height: 36px; border-radius: 11px; background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); display: grid; place-items: center; flex: none; }
   .tipicon .ic { width: 15px; height: 15px; stroke-width: 2.1; }
   .tipcard p { font-size: 12.5px; font-weight: 500; color: var(--t2); line-height: 1.45; }
   .apps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
-  .tile { background: linear-gradient(145deg, var(--card1), var(--card2)); border: 1px solid var(--stroke); border-radius: 22px; padding: 14px; }
+  .tile { background: linear-gradient(145deg, var(--card), var(--card-2)); border: 1px solid var(--stroke); border-radius: 22px; padding: 14px; box-shadow: var(--tile-shadow); }
   .tile-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
-  .tile-go { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,.06); display: grid; place-items: center; color: var(--t2); }
+  .tile-go { width: 28px; height: 28px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; color: var(--t2); }
   .tile-go .ic { width: 12px; height: 12px; stroke-width: 2.4; }
-  .tile-name { font-size: 16.5px; font-weight: 800; }
+  .tile-name { font-size: 16.5px; font-weight: 800; color: var(--text); }
   .tile-state { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; margin-top: 4px; white-space: nowrap; }
   .tile-state i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
-  .tile-state.on { color: var(--mint); }
+  .tile-state.on { color: var(--success); }
   .tile-state.off { color: var(--t3); }
   .footnote { display: flex; gap: 8px; margin-top: 18px; padding: 0 6px; font-size: 12px; line-height: 1.55; color: var(--t3); }
   .footnote .ic { width: 13px; height: 13px; margin-top: 2px; }
 
   /* ---------- settings ---------- */
-  .srow { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
-  .srow + .srow { border-top: 1px solid rgba(255,255,255,.06); }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+  .srow + .srow { border-top: 1px solid var(--stroke); }
   .srow .txt { flex: 1; min-width: 0; }
-  .srow .t { font-size: 15.5px; font-weight: 600; }
+  .srow .t { font-size: 15.5px; font-weight: 600; color: var(--text); }
   .srow .s { font-size: 12px; color: var(--t3); margin-top: 3px; line-height: 1.35; }
-  .tgl { width: 46px; height: 28px; border-radius: 999px; background: linear-gradient(135deg,#FFA25C,#FF7A55); position: relative; flex: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
-  .tgl::after { content: ""; position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.3); }
-  .iconbtn { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,180,92,.14); color: var(--amber); display: grid; place-items: center; flex: none; }
+  .tgl { width: 46px; height: 28px; border-radius: 999px; background: linear-gradient(135deg, var(--accent-hi), var(--accent)); position: relative; flex: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+  .tgl::after { content: ""; position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.25); }
+  .iconbtn { width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); display: grid; place-items: center; flex: none; }
   .iconbtn .ic { width: 11px; height: 11px; }
-  .ringpick { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 14px; font-weight: 700; background: rgba(255,180,92,.10); padding: 7px 10px; border-radius: 999px; flex: none; }
+  .ringpick { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 14px; font-weight: 700; background: color-mix(in srgb, var(--accent) 10%, transparent); padding: 7px 10px; border-radius: 999px; flex: none; }
   .ringpick .ic { width: 10px; height: 10px; stroke-width: 2.4; }
   .stepper { display: flex; align-items: center; gap: 10px; flex: none; }
-  .stepbtn { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.10); display: grid; place-items: center; font-size: 17px; font-weight: 600; color: var(--text); }
-  .stepbtn.dim { background: rgba(255,255,255,.04); color: rgba(99,107,124,.55); }
-  .val { min-width: 54px; text-align: center; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stepbtn { width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); display: grid; place-items: center; font-size: 17px; font-weight: 600; }
+  .stepbtn.dim { background: var(--fill); color: var(--t3); opacity: .5; }
+  .val { min-width: 54px; text-align: center; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
   .snote { margin: 12px 6px 0; font-size: 12px; line-height: 1.55; color: var(--t3); }
+  .modes { display: flex; gap: 8px; }
+  .mode { flex: 1; padding: 11px 0 10px; border-radius: 15px; background: var(--fill); border: 1px solid var(--stroke); color: var(--t2);
+    display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; }
+  .mode .ic { width: 15px; height: 15px; }
+  .mode.on { background: linear-gradient(135deg, var(--accent-hi), var(--accent)); color: #fff; border-color: transparent; box-shadow: 0 12px 22px -10px rgba(22,119,255,.55); }
+  .mode-note { margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--t3); }
 
-  /* ---------- alarm ---------- */
+  /* ---------- alarm（两种主题都用夜间警报色） ---------- */
   .view.alarm { background:
       radial-gradient(430px 430px at 50% 30%, rgba(255,69,58,.4), transparent 70%),
-      linear-gradient(180deg, #2C0B08 0%, #0B0406 74%); }
-  .alarm .content { display: flex; flex-direction: column; padding: 2px 24px 28px; overflow: hidden; }
+      linear-gradient(180deg, #2C0B08 0%, #0B0406 74%); color: #fff; }
+  .alarm .content { display: flex; flex-direction: column; padding: 2px 24px 28px; overflow: hidden; color: #fff; }
+  .alarm .status { color: #fff; }
   .alarm-top { display: flex; align-items: center; justify-content: space-between; }
-  .alarm-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(255,107,91,.16); color: #FF8E7F; font-size: 12.5px; font-weight: 800; }
-  .alarm-badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
+  .alarm-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(255,107,91,.16); color: #FF9A8C; font-size: 12.5px; font-weight: 800; }
+  .alarm-badge i { width: 7px; height: 7px; border-radius: 50%; background: #FF6B5B; }
   .alarm-clock { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.55); }
   .alarm-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .pulsering { position: relative; width: 330px; height: 306px; display: grid; place-items: center; margin-bottom: 8px; }
@@ -247,41 +335,44 @@
   .bellball { position: relative; z-index: 2; width: 136px; height: 136px; border-radius: 50%; background: linear-gradient(135deg,#FF6B5B,#FF453A); display: grid; place-items: center; color: #fff;
     box-shadow: 0 0 64px rgba(255,69,58,.55), 0 16px 30px rgba(0,0,0,.45); }
   .bellball .ic { width: 56px; height: 56px; stroke-width: 2; }
-  .alarm-title { font-size: 40px; font-weight: 800; letter-spacing: 1.5px; }
+  .alarm-title { font-size: 40px; font-weight: 800; letter-spacing: 1.5px; color: #fff; }
   .alarm-sub { margin-top: 12px; font-size: 16px; font-weight: 600; color: rgba(255,255,255,.78); text-align: center; }
   .alarm-hit { margin-top: 10px; display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,.5); }
   .alarm-hit .ic { width: 12px; height: 12px; }
   .alarm-bottom { text-align: center; padding-bottom: 2px; }
   .ringtime { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.55); }
-  .whitebtn { width: 100%; height: 60px; border-radius: 22px; border: none; background: #fff; color: #3B0A08; font-family: inherit; font-size: 18px; font-weight: 800; margin-top: 16px;
-    box-shadow: 0 18px 44px -12px rgba(255,255,255,.28); }
+  .slider { position: relative; height: 64px; border-radius: 999px; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.34); margin-top: 14px; display: flex; align-items: center; justify-content: center; }
+  .slider .slabel { font-size: 16.5px; font-weight: 700; color: rgba(255,255,255,.92); letter-spacing: .3px; }
+  .slider .hintchev { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); display: flex; color: rgba(255,255,255,.36); }
+  .slider .hintchev .ic { width: 13px; height: 13px; stroke-width: 3; margin-left: -5px; }
+  .slider .knob { position: absolute; left: 2px; top: 2px; width: 58px; height: 58px; border-radius: 50%; background: #fff; color: #3B0A08; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(0,0,0,.32); }
+  .slider .knob .ic { width: 17px; height: 17px; stroke-width: 3.2; margin-left: 1px; }
   .alarm-note { margin-top: 12px; font-size: 12px; font-weight: 500; color: rgba(255,255,255,.45); }
 
   /* ---------- self test ---------- */
   .navbar { height: 44px; display: flex; align-items: center; justify-content: space-between; position: relative; margin-bottom: 4px; }
-  .navbar b { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 700; }
-  .navbar .done { font-size: 15px; font-weight: 700; color: var(--amber); }
+  .navbar b { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 700; color: var(--text); }
+  .navbar .done { font-size: 15px; font-weight: 700; color: var(--accent); }
   .intro-t { font-size: 13px; font-weight: 500; line-height: 1.55; color: var(--t2); }
   .pickerbtns { display: flex; gap: 10px; }
-  .pickerbtn { flex: 1; height: 48px; border-radius: 16px; background: rgba(255,255,255,.08); border: 1px solid var(--stroke); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14.5px; font-weight: 700; }
+  .pickerbtn { flex: 1; height: 48px; border-radius: 16px; background: var(--fill); border: 1px solid var(--stroke); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14.5px; font-weight: 700; color: var(--text); }
   .pickerbtn .ic { width: 14px; height: 14px; }
-  .samplewrap { margin-top: 12px; height: 244px; border-radius: 18px; overflow: hidden; border: 1px solid var(--stroke); background: #000; }
+  .samplewrap { margin-top: 12px; height: 236px; border-radius: 18px; overflow: hidden; border: 1px solid var(--stroke); background: #000; }
   .samplewrap img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
   .badge-row { display: flex; align-items: center; gap: 10px; }
-  .badge-ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .badge-ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
   .badge-ico .ic { width: 16px; height: 16px; stroke-width: 2.2; }
-  .badge-ico.amber { background: rgba(255,180,92,.16); color: var(--amber); }
-  .badge-title { font-size: 15.5px; font-weight: 800; }
-  .badge-hit { font-size: 12px; font-weight: 600; color: var(--amber); margin-top: 2px; }
+  .badge-title { font-size: 15.5px; font-weight: 800; color: var(--text); }
+  .badge-hit { font-size: 12px; font-weight: 600; color: var(--accent); margin-top: 2px; }
   .badge-text { margin-top: 10px; font-size: 12.5px; line-height: 1.55; color: var(--t2); }
   .kv { margin-top: 10px; }
   .kv .k { font-size: 11.5px; font-weight: 700; color: var(--t3); }
   .kv .v { margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: var(--t2); }
 
   @media (max-width: 900px) {
-    body { padding: 34px 14px 70px; }
-    .pt-chips { margin-left: 0; justify-content: flex-start; }
-    .pt-title { font-size: 36px; }
+    body { padding: 32px 12px 70px; }
+    .pt-title { font-size: 35px; }
+    .themebar { margin-left: 0; }
   }
 </style>
 </head>
@@ -293,15 +384,12 @@
   <symbol id="i-viewfinder" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></symbol>
-  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></symbol>
   <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h2"/><path d="M10 12h10"/><circle cx="8" cy="12" r="2"/><path d="M4 18h10"/><path d="M18 18h2"/><circle cx="16" cy="18" r="2"/></symbol>
@@ -309,13 +397,13 @@
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 0 2 2h13"/></symbol>
   <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 15l-5-4-8 8"/></symbol>
   <symbol id="i-stack" viewBox="0 0 24 24"><rect x="6" y="3" width="14" height="14" rx="2.5"/><path d="M4 8v11a2 2 0 0 0 2 2h11"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-quote" viewBox="0 0 24 24"><path d="M7 7h5v5H8a5 5 0 0 0 4 5"/><path d="M16 7h5v5h-4a5 5 0 0 0 4 5"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r="1" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-chevs" viewBox="0 0 24 24"><path d="M7 6l6 6-6 6"/><path d="M13 6l6 6-6 6"/></symbol>
 </svg>
 
 <div class="page">
@@ -323,19 +411,26 @@
   <div class="page-head">
     <img class="appicon" src="assets/icon.png" alt="盯播图标" />
     <div>
-      <div class="pt-title">盯播 <span>3.0</span></div>
-      <div class="pt-sub">全新界面重设计 · 深色守夜风格 · 直播结束，叫醒你</div>
+      <div class="pt-title">盯播 <span>3.0</span> <span style="font-weight:700;color:var(--page-t3);font-size:26px">· 简约科技</span></div>
+      <div class="pt-sub">支付宝蓝配色 · 浅色 / 深色双主题（默认跟随系统）· 核心识别「直播已结束」</div>
     </div>
-    <div class="pt-chips">
-      <span class="chip"><b>顶部横幅优先</b>识别</span>
-      <span class="chip">整屏兜底 <b>多复核 1 次</b></span>
-      <span class="chip">头像 + <b>主播昵称</b></span>
-      <span class="chip">全屏闹钟 · <b>双铃声</b></span>
+    <div class="themebar">
+      <span class="lbl">外观</span>
+      <button class="tbtn" data-mode="system" type="button"><svg class="ic"><use href="#i-half"/></svg>跟随系统</button>
+      <button class="tbtn" data-mode="light" type="button"><svg class="ic"><use href="#i-sun"/></svg>浅色</button>
+      <button class="tbtn" data-mode="dark" type="button"><svg class="ic"><use href="#i-moon"/></svg>深色</button>
     </div>
   </div>
+  <div class="pt-chips">
+    <span class="chip">主色 <b>支付宝蓝 #1677FF</b></span>
+    <span class="chip"><b>顶部「直播已结束」</b>优先 + 整屏兜底</span>
+    <span class="chip">铃声：内置 / <b>系统默认</b> / <b>自定义音频</b></span>
+    <span class="chip"><b>滑动</b>停止响铃</span>
+    <span class="chip">昵称 <b>用链接打开后</b>才显示</span>
+  </div>
   <div class="page-note">
-    <div><b>高保真设计稿</b>　与 SwiftUI 实现一一对应：390 × 844 逻辑尺寸 · 深色模式 · 颜色 / 圆角 / 字号均取自 Theme.swift</div>
-    <div><b>旧版问题已重做</b>　去掉「悬浮窗 / 选择本机 App」等安卓遗留入口，首页只保留：状态 → 开始盯播 → 打开直播间 → 最近盯过</div>
+    <div><b>高保真设计稿</b>　与 SwiftUI 实现一一对应：390 × 844 逻辑尺寸 · 颜色 / 圆角 / 字号取自 Theme.swift；右上角可切换浅色 / 深色 / 跟随系统。</div>
+    <div><b>本轮改动</b>　天猫 → 视频号 · 外观三态 · 铃声增强 · 滑动停止 · 打开前不展示主播昵称</div>
   </div>
 
   <div class="frames">
@@ -347,8 +442,8 @@
           <span class="time">14:37</span>
           <span class="island"></span>
           <span class="sicons">
-            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="6" width="3" height="6" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff" opacity=".4"/></svg>
-            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="#fff" stroke="none"/></svg>
+            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".4"/></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
             <span class="battery"><i></i></span>
           </span>
         </div>
@@ -395,7 +490,7 @@
 
           <div class="sec-head"><b>打开直播间</b><em>粘贴分享文案即可</em></div>
           <div class="card" style="padding:16px">
-            <div class="editor">粘贴直播间链接或整段分享文案</div>
+            <div class="editor" style="color:var(--t3);min-height:76px">粘贴直播间链接或整段分享文案</div>
           </div>
         </div>
 
@@ -406,7 +501,7 @@
           <div class="homebar"></div>
         </div>
       </div></div>
-      <div class="cap"><b>01</b> 首页 · 未布防（打开即见的状态与唯一主按钮）</div>
+      <div class="cap"><b>01</b> 首页 · 未布防（浅色）</div>
     </div>
 
     <!-- ================= 02 HOME · 复核中 ================= -->
@@ -416,8 +511,8 @@
           <span class="time">14:37</span>
           <span class="island rec"><i class="reddot"></i>00:42</span>
           <span class="sicons">
-            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="6" width="3" height="6" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff" opacity=".4"/></svg>
-            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="#fff" stroke="none"/></svg>
+            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".4"/></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
             <span class="battery"><i></i></span>
           </span>
         </div>
@@ -434,13 +529,13 @@
             <div class="pillbtn"><svg class="ic"><use href="#i-viewfinder"/></svg>自检</div>
           </div>
 
-          <div class="hero violet">
+          <div class="hero review">
             <div class="hero-in">
               <div class="hero-top">
-                <span class="status-pill violet"><i></i>复核中</span>
+                <span class="status-pill review"><i></i>复核中</span>
                 <span class="hero-meta"><svg class="ic"><use href="#i-viewfinder"/></svg>已扫描 36 次</span>
               </div>
-              <div class="dial violet">
+              <div class="dial review">
                 <div class="track"></div>
                 <div class="arc"></div>
                 <div class="dial-center">
@@ -473,7 +568,7 @@
                 <span class="pavatar xs douyin">抖</span>
                 <div style="min-width:0">
                   <div class="t">抖音 · Bas Studio &amp; 商艺社</div>
-                  <div class="s">已识别 · 点下方按钮打开</div>
+                  <div class="s ok">已识别 · 点下方按钮打开</div>
                 </div>
               </div>
               <span class="paste"><svg class="ic"><use href="#i-clipboard"/></svg>粘贴</span>
@@ -488,18 +583,18 @@
           <div class="homebar"></div>
         </div>
       </div></div>
-      <div class="cap"><b>02</b> 首页 · 盯播中（识别到顶部横幅，复核 1/2 · 灵动岛录屏计时）</div>
+      <div class="cap"><b>02</b> 首页 · 盯播中（识别到「直播已结束」复核 1/2 · 灵动岛录屏计时）</div>
     </div>
 
-    <!-- ================= 03 HOME · 下半部分 ================= -->
+    <!-- ================= 03 HOME · 打开前不显示昵称 ================= -->
     <div class="shot">
       <div class="phone"><div class="view">
         <div class="status">
           <span class="time">14:37</span>
           <span class="island"></span>
           <span class="sicons">
-            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="6" width="3" height="6" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff" opacity=".4"/></svg>
-            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="#fff" stroke="none"/></svg>
+            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".4"/></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
             <span class="battery"><i></i></span>
           </span>
         </div>
@@ -512,13 +607,13 @@
               <div class="parsed">
                 <span class="pavatar xs douyin">抖</span>
                 <div style="min-width:0">
-                  <div class="t">抖音 · Bas Studio &amp; 商艺社</div>
-                  <div class="s">已识别 · 点下方按钮打开</div>
+                  <div class="t">抖音</div>
+                  <div class="s">已识别 · 打开后显示主播昵称</div>
                 </div>
               </div>
               <span class="paste"><svg class="ic"><use href="#i-clipboard"/></svg>粘贴</span>
             </div>
-            <div class="cta violet-btn" style="margin-top:12px"><svg class="ic"><use href="#i-arrow"/></svg>用抖音打开</div>
+            <div class="cta" style="height:52px;border-radius:16.5px;margin-top:12px;font-size:16px"><svg class="ic"><use href="#i-arrow"/></svg>用抖音打开</div>
           </div>
 
           <div class="sec-head"><b>最近盯过</b><em>3 个直播间</em></div>
@@ -564,7 +659,7 @@
           <div class="homebar"></div>
         </div>
       </div></div>
-      <div class="cap"><b>03</b> 首页 · 向下滚动（打开直播间 + 最近盯过：平台头像 + 主播昵称）</div>
+      <div class="cap"><b>03</b> 首页 · 向下滚动（打开前只显示平台；历史记录才有昵称）</div>
     </div>
 
     <!-- ================= 04 APPS ================= -->
@@ -574,8 +669,8 @@
           <span class="time">14:37</span>
           <span class="island"></span>
           <span class="sicons">
-            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="6" width="3" height="6" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff" opacity=".4"/></svg>
-            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="#fff" stroke="none"/></svg>
+            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".4"/></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
             <span class="battery"><i></i></span>
           </span>
         </div>
@@ -611,8 +706,8 @@
               <div class="tile-state off"><i></i>未安装 · 去商店</div>
             </div>
             <div class="tile">
-              <div class="tile-top"><span class="pavatar tmall">天</span><span class="tile-go"><svg class="ic"><use href="#i-arrow-down"/></svg></span></div>
-              <div class="tile-name">天猫</div>
+              <div class="tile-top"><span class="pavatar channels">视</span><span class="tile-go"><svg class="ic"><use href="#i-arrow-down"/></svg></span></div>
+              <div class="tile-name">视频号</div>
               <div class="tile-state off"><i></i>未安装 · 去商店</div>
             </div>
             <div class="tile">
@@ -624,7 +719,7 @@
 
           <div class="footnote">
             <svg class="ic"><use href="#i-info"/></svg>
-            <span>没检测到已安装的 App 时，会跳转到 App Store。进入直播间后，回到盯播点「我已进房，开始盯播」，在系统弹窗里选择「盯播」。</span>
+            <span>没检测到已安装的 App 时，会跳转到 App Store。视频号会通过微信打开。进入直播间后，回到盯播点「我已进房，开始盯播」。</span>
           </div>
         </div>
 
@@ -635,7 +730,7 @@
           <div class="homebar"></div>
         </div>
       </div></div>
-      <div class="cap"><b>04</b> 本机应用（2 列卡片 · 自动检测安装 · 未安装去商店）</div>
+      <div class="cap"><b>04</b> 本机应用（天猫已换成视频号，走微信打开）</div>
     </div>
 
     <!-- ================= 05 SETTINGS ================= -->
@@ -645,57 +740,59 @@
           <span class="time">14:37</span>
           <span class="island"></span>
           <span class="sicons">
-            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="6" width="3" height="6" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff" opacity=".4"/></svg>
-            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="#fff" stroke="none"/></svg>
+            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".4"/></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
             <span class="battery"><i></i></span>
           </span>
         </div>
 
-        <div class="content" style="padding-top:22px">
+        <div class="content" style="padding-top:20px">
           <div class="big-title">设置</div>
           <div class="big-sub">让提醒更合你的习惯。</div>
 
-          <div class="sec-head" style="margin-top:20px"><b>下播提醒</b></div>
-          <div class="card" style="padding:4px 16px">
+          <div class="sec-head" style="margin-top:16px"><b>外观</b><em>默认跟随系统</em></div>
+          <div class="card" style="padding:14px">
+            <div class="modes">
+              <div class="mode on"><svg class="ic"><use href="#i-half"/></svg>跟随系统</div>
+              <div class="mode"><svg class="ic"><use href="#i-sun"/></svg>浅色</div>
+              <div class="mode"><svg class="ic"><use href="#i-moon"/></svg>深色</div>
+            </div>
+            <div class="mode-note">手机切换深色 / 浅色后自动跟着变，也可以在这里固定用一版。</div>
+          </div>
+
+          <div class="sec-head" style="margin-top:16px"><b>下播提醒</b></div>
+          <div class="card" style="padding:2px 16px">
             <div class="srow">
               <div class="txt"><div class="t">循环响铃</div><div class="s">静音键打开也会响，音量为媒体音量</div></div>
               <span class="tgl"></span>
             </div>
             <div class="srow">
-              <div class="txt"><div class="t">提醒铃声</div><div class="s">清脆三连音，由缓到急</div></div>
+              <div class="txt"><div class="t">提醒铃声</div><div class="s">使用系统默认提醒音（iOS 不开放来电铃声）</div></div>
               <span class="iconbtn"><svg class="ic"><use href="#i-play"/></svg></span>
-              <span class="ringpick">脉冲铃声<svg class="ic" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span>
+              <span class="ringpick">系统默认<svg class="ic" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span>
             </div>
             <div class="srow">
               <div class="txt"><div class="t">振动</div><div class="s">响铃时每秒振动一次，直到停止</div></div>
               <span class="tgl"></span>
             </div>
             <div class="srow">
-              <div class="txt"><div class="t">全屏闹钟</div><div class="s">响铃时 App 在前台会弹出全屏提醒；在直播 App 里则响铃 + 通知</div></div>
+              <div class="txt"><div class="t">全屏闹钟</div><div class="s">App 在前台时弹出全屏提醒；在直播 App 里则响铃 + 通知</div></div>
               <span class="tgl"></span>
             </div>
           </div>
 
-          <div class="sec-head"><b>识别</b></div>
-          <div class="card" style="padding:4px 16px">
+          <div class="sec-head" style="margin-top:16px"><b>识别</b></div>
+          <div class="card" style="padding:2px 16px">
             <div class="srow">
-              <div class="txt"><div class="t">确认次数</div><div class="s">顶部结束横幅连续命中几次才提醒</div></div>
+              <div class="txt"><div class="t">确认次数</div><div class="s">「直播已结束」横幅连续命中几次才提醒</div></div>
               <div class="stepper"><span class="stepbtn">−</span><span class="val">2 次</span><span class="stepbtn">+</span></div>
             </div>
             <div class="srow">
               <div class="txt"><div class="t">确认时长</div><div class="s">首次命中后至少持续多少秒</div></div>
               <div class="stepper"><span class="stepbtn">−</span><span class="val">2 秒</span><span class="stepbtn">+</span></div>
             </div>
-            <div class="srow">
-              <div class="txt"><div class="t">开播确认提醒</div><div class="s">第一次读到直播画面时提示一次，不响铃</div></div>
-              <span class="tgl"></span>
-            </div>
-            <div class="srow">
-              <div class="txt"><div class="t">保持屏幕常亮</div><div class="s">盯播期间不自动锁屏；锁屏会中断识别</div></div>
-              <span class="tgl"></span>
-            </div>
           </div>
-          <div class="snote">优先识别屏幕顶部的「直播已结束」大字横幅；画面其他位置的下播提示会多复核 1 次、多等 1.5 秒，避免把评论里的「直播结束了吗」误判成下播。</div>
+          <div class="snote">铃声菜单里还可以选「脉冲铃声 / 警笛铃声」或「从文件选择自定义铃声…」。</div>
         </div>
 
         <div class="tabbar">
@@ -705,7 +802,7 @@
           <div class="homebar"></div>
         </div>
       </div></div>
-      <div class="cap"><b>05</b> 设置（提醒 / 识别分区，原生开关与步进器）</div>
+      <div class="cap"><b>05</b> 设置（外观三态 · 铃声可选系统默认 / 自定义 / 内置）</div>
     </div>
 
     <!-- ================= 06 ALARM ================= -->
@@ -715,8 +812,8 @@
           <span class="time">14:37</span>
           <span class="island"></span>
           <span class="sicons">
-            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="6" width="3" height="6" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff" opacity=".4"/></svg>
-            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="#fff" stroke="none"/></svg>
+            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".4"/></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
             <span class="battery"><i></i></span>
           </span>
         </div>
@@ -739,13 +836,17 @@
           </div>
           <div class="alarm-bottom">
             <div class="ringtime">已响铃 00:12 · 请调高媒体音量</div>
-            <div class="whitebtn">我知道了，停止响铃</div>
+            <div class="slider">
+              <span class="slabel">滑动来停止响铃</span>
+              <span class="hintchev"><svg class="ic"><use href="#i-chev"/></svg><svg class="ic"><use href="#i-chev"/></svg></span>
+              <span class="knob"><svg class="ic"><use href="#i-chevs"/></svg></span>
+            </div>
             <div class="alarm-note">停止后会自动结束本轮盯播</div>
           </div>
         </div>
-        <div class="homebar" style="z-index:5"></div>
+        <div class="homebar"></div>
       </div></div>
-      <div class="cap"><b>06</b> 全屏下播提醒（呼吸光环 + 超大停止按钮）</div>
+      <div class="cap"><b>06</b> 全屏提醒 · 改为滑动停止（拖到最右松手）</div>
     </div>
 
     <!-- ================= 07 SELF TEST ================= -->
@@ -755,8 +856,8 @@
           <span class="time">14:37</span>
           <span class="island"></span>
           <span class="sicons">
-            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="6" width="3" height="6" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff" opacity=".4"/></svg>
-            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="#fff" stroke="none"/></svg>
+            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".4"/></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4.5a10 10 0 0 1 14 0"/><path d="M3.5 7.2a6.5 6.5 0 0 1 9 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
             <span class="battery"><i></i></span>
           </span>
         </div>
@@ -767,7 +868,7 @@
             <b>识别自检</b>
             <span class="done">完成</span>
           </div>
-          <div class="intro-t">选一张直播画面截图（比如下播那一刻），看看盯播会不会判定为下播。也可以用下面的文字测试直接模拟 OCR 结果。</div>
+          <div class="intro-t">选一张直播画面截图（比如下播那一刻），看看盯播会不会判定为下播。也可以用文字测试直接模拟 OCR 结果。</div>
 
           <div class="sec-head" style="margin-top:14px"><b>截图自检</b><em>内置样例 · 抖音下播页</em></div>
           <div class="card" style="padding:14px">
@@ -781,7 +882,7 @@
           <div class="sec-head"><b>判定结果</b></div>
           <div class="card" style="padding:14px 16px">
             <div class="badge-row">
-              <span class="badge-ico amber"><svg class="ic"><use href="#i-bell"/></svg></span>
+              <span class="badge-ico"><svg class="ic"><use href="#i-bell"/></svg></span>
               <div>
                 <div class="badge-title">会提醒 · 顶部横幅强信号</div>
                 <div class="badge-hit">命中「直播已结束」</div>
@@ -789,14 +890,41 @@
             </div>
             <div class="badge-text">顶部的大字横幅是最优先的信号：按当前设置连续命中 2 次并持续 2 秒后响铃。</div>
             <div class="kv"><div class="k">命中位置</div><div class="v">顶部横幅（强信号）</div></div>
-            <div class="kv"><div class="k">顶部文字</div><div class="v">13:53 / 直播已结束 / 1人看过</div></div>
           </div>
         </div>
       </div></div>
-      <div class="cap"><b>07</b> 识别自检（相册 / 内置样例 / 文字测试，只判定不响铃）</div>
+      <div class="cap"><b>07</b> 识别自检（核心：识别「直播已结束」等字样）</div>
     </div>
 
   </div>
 </div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var media = window.matchMedia('(prefers-color-scheme: dark)');
+    var params = new URLSearchParams(window.location.search);
+    var forced = params.get('theme');
+    var mode = (forced === 'light' || forced === 'dark') ? forced : 'system';
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('.tbtn[data-mode]'));
+
+    function apply() {
+      var effective = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
+      root.setAttribute('data-theme', effective);
+      buttons.forEach(function (btn) {
+        btn.classList.toggle('on', btn.getAttribute('data-mode') === mode);
+      });
+    }
+
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        mode = btn.getAttribute('data-mode');
+        apply();
+      });
+    });
+    if (media.addEventListener) { media.addEventListener('change', apply); }
+    apply();
+  })();
+</script>
 </body>
 </html>

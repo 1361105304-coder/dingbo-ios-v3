@@ -81,6 +81,9 @@ final class AppStore: ObservableObject {
 
     init() {
         let defaults = UserDefaults.standard
+        // 先初始化没有默认值的属性，再读取其它数据
+        themeMode = ThemeMode(rawValue: defaults.string(forKey: AppConfig.themeKey) ?? "") ?? .system
+        customRingtoneName = defaults.string(forKey: AppConfig.customRingtoneKey)
         if let data = defaults.data(forKey: AppConfig.settingsKey),
            let saved = try? JSONDecoder().decode(DetectionSettings.self, from: data) {
             settings = saved
@@ -92,8 +95,6 @@ final class AppStore: ObservableObject {
             rooms = saved
         }
         activeRoomID = rooms.first?.id
-        themeMode = ThemeMode(rawValue: UserDefaults.standard.string(forKey: AppConfig.themeKey) ?? "") ?? .system
-        customRingtoneName = UserDefaults.standard.string(forKey: AppConfig.customRingtoneKey)
         // 自定义铃声文件丢失时回退到内置铃声
         if settings.ringtone == .custom && RingtoneStore.customURL == nil {
             settings.ringtone = .pulse
