@@ -116,7 +116,7 @@ enum RingtoneStore {
 /// 声音三件事：
 /// 1. 后台保活：循环播放静音 wav（mixWithOthers，不打断直播声音），切到直播 App 后宿主仍存活；
 /// 2. 下播闹钟：循环播放铃声（playback 分类，静音键下也响）+ 连续振动；
-///    铃声可选：内置脉冲 / 内置警笛 / 系统默认提醒音 / 用户自定义音频；
+///    铃声可选：来电铃声 / 经典电话铃 / 警笛 / 用户自定义音频；
 /// 3. 试听：约 4 秒后自动停，结束后恢复保活。
 @MainActor
 final class AlarmPlayer: ObservableObject {
