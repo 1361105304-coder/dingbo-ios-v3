@@ -3,6 +3,7 @@ import CoreMedia
 import CoreVideo
 import CoreImage
 import UIKit
+import ImageIO
 import Foundation
 
 /// 屏幕广播上传扩展：系统屏幕帧 → 降采样 → 本机 Vision OCR → 顶部横幅优先判定 → 固定名 Darwin 通知回传宿主
@@ -10,7 +11,7 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
 
     private let engine = WatchEngine()
     private let recorder = ScreenRecorder()
-    private let ciContext = CIContext(options: nil)
+    private let ciContext = CIContext(options: [.cacheIntermediates: false])
     private let processingQueue = DispatchQueue(label: "com.example.dingbo.broadcast.ocr", qos: .userInitiated)
     private let stateLock = NSLock()
 
@@ -153,10 +154,17 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
             return
         }
 
+        let orientation: CGImagePropertyOrientation
+        if let value = CMGetAttachment(sampleBuffer, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber,
+           let attached = CGImagePropertyOrientation(rawValue: value.uint32Value) {
+            orientation = attached
+        } else {
+            orientation = .up
+        }
         processingQueue.async { [weak self] in
             guard let self else { return }
             autoreleasepool {
-                self.handleFrame(pixelBuffer)
+                self.handleFrame(pixelBuffer, orientation: orientation)
             }
             self.stateLock.lock()
             self.busy = false
@@ -164,7 +172,7 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    private func handleFrame(_ pixelBuffer: CVPixelBuffer) {
+    private func handleFrame(_ pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation) {
         guard !isFinished() else { return }
 
         // 已确认下播：不再识别，但每 2 秒重发一次「下播」，防止宿主漏收这一条关键提醒
@@ -177,7 +185,7 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         }
         if engine.phase == .idle { return }
 
-        guard let cgImage = makeDownscaledImage(pixelBuffer) else { return }
+        guard let cgImage = makeDownscaledImage(pixelBuffer, orientation: orientation) else { return }
         let lines = OcrEngine.recognize(cgImage: cgImage)
         let events = engine.process(lines: lines, at: Date())
 
@@ -213,8 +221,8 @@ final class BroadcastSampleHandler: RPBroadcastSampleHandler {
         DarwinBus.post(BusName.scan)
     }
 
-    private func makeDownscaledImage(_ pixelBuffer: CVPixelBuffer) -> CGImage? {
-        let source = CIImage(cvPixelBuffer: pixelBuffer)
+    private func makeDownscaledImage(_ pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> CGImage? {
+        let source = CIImage(cvPixelBuffer: pixelBuffer).oriented(orientation)
         let extent = source.extent
         guard extent.width > 0, extent.height > 0 else { return nil }
         let longest = max(extent.width, extent.height)

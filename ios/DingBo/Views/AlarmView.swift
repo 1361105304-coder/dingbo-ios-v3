@@ -18,6 +18,8 @@ struct AlarmView: View {
     var body: some View {
         GeometryReader { geo in
             let compact = geo.size.height < 650
+            let wide = geo.size.width >= 760 && geo.size.width > geo.size.height
+            let large = geo.size.width >= 700 && geo.size.height >= 460
             VStack(spacing: 0) {
                 HStack(spacing: 7) {
                     Image(systemName: "bell.badge.fill")
@@ -33,47 +35,31 @@ struct AlarmView: View {
                 .foregroundStyle(.white.opacity(0.65))
                 .padding(.top, 14)
 
-                Spacer(minLength: compact ? 10 : 20)
+                Spacer(minLength: 12)
 
-                // Fixed width AND height keeps the icon and title together on tall phones.
-                AlarmPulseMark(compact: compact)
-                    .accessibilityHidden(true)
-
-                VStack(spacing: 10) {
-                    Text(store.isTestAlarmActive ? "提醒测试" : "直播已结束")
-                        .font(.system(size: compact ? 34 : 42, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-
-                    Text(roomLine)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.72))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let elapsed = max(0, Int(context.date.timeIntervalSince(store.alarmStartedAt ?? context.date)))
-                        Text("已提醒 \(durationText(elapsed))")
-                            .font(.system(size: 13, weight: .medium, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.58))
+                if wide {
+                    HStack(alignment: .center, spacing: 40) {
+                        AlarmPulseMark(compact: compact, large: large)
+                            .accessibilityHidden(true)
+                            .frame(maxWidth: .infinity)
+                        VStack(spacing: 26) {
+                            alertDetails(large: large, compact: compact)
+                            closeControls(large: large, compact: compact)
+                        }
+                        .frame(maxWidth: .infinity)
                     }
-                    .padding(.top, 4)
+                    .frame(maxWidth: 1020)
+                    Spacer(minLength: 20)
+                } else {
+                    AlarmPulseMark(compact: compact, large: large)
+                        .accessibilityHidden(true)
+                    alertDetails(large: large, compact: compact)
+                        .padding(.top, compact ? 8 : 18)
+                    Spacer(minLength: compact ? 12 : 24)
+                    closeControls(large: large, compact: compact)
                 }
-                .padding(.top, compact ? 8 : 18)
-
-                Spacer(minLength: 24)
-
-                SlideToStop(title: "向右滑动关闭") { store.stopAlarm() }
-                    .frame(maxWidth: 410)
-                    .padding(.bottom, 15)
-
-                Text(store.isTestAlarmActive ? "关闭后返回原页面" : "关闭提醒并结束本轮盯播")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.48))
-                    .padding(.bottom, compact ? 8 : 22)
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, wide ? 44 : 28)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background {
@@ -91,19 +77,53 @@ struct AlarmView: View {
         }
         .preferredColorScheme(.dark)
     }
+
+    private func alertDetails(large: Bool, compact: Bool) -> some View {
+        VStack(spacing: 10) {
+            Text(store.isTestAlarmActive ? "提醒测试" : "直播已结束")
+                .font(.system(size: large ? 52 : (compact ? 34 : 42), weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+            Text(roomLine)
+                .font(.system(size: large ? 19 : 16, weight: .medium))
+                .foregroundStyle(.white.opacity(0.72))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let elapsed = max(0, Int(context.date.timeIntervalSince(store.alarmStartedAt ?? context.date)))
+                Text("已提醒 \(durationText(elapsed))")
+                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.58))
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    private func closeControls(large: Bool, compact: Bool) -> some View {
+        VStack(spacing: 15) {
+            SlideToStop(title: "向右滑动关闭") { store.stopAlarm() }
+                .frame(maxWidth: large ? 480 : 410)
+            Text(store.isTestAlarmActive ? "关闭后返回原页面" : "关闭提醒并结束本轮盯播")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.48))
+        }
+        .padding(.bottom, compact ? 8 : 22)
+    }
 }
 
 /// Staggered expansion, fading wave rings and subtle icon breathing driven by the actual clock.
 /// No animation state toggles are required, so returning to the App restarts the visual immediately.
 private struct AlarmPulseMark: View {
     let compact: Bool
+    let large: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let violet = Color(hex: 0x9B86FF)
     private let mint = Color(hex: 0xA0F3D2)
 
     var body: some View {
-        let field: CGFloat = compact ? 162 : 230
-        let iconSize: CGFloat = compact ? 86 : 110
+        let field: CGFloat = large ? 290 : (compact ? 162 : 230)
+        let iconSize: CGFloat = large ? 140 : (compact ? 86 : 110)
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             let breath = reduceMotion ? 0.0 : (1 + sin(t * .pi / 1.2)) / 2

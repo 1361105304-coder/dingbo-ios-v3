@@ -3,26 +3,25 @@ import SwiftUI
 struct AppsView: View {
     @EnvironmentObject private var store: AppStore
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12),
-    ]
-
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-
-                LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(Platform.allCases) { platform in
-                        PlatformTile(platform: platform, installed: store.isInstalled(platform))
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 720
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: wide ? 3 : 2)
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
+                    LazyVGrid(columns: columns, spacing: 16) {
+                        ForEach(Platform.allCases) { platform in
+                            PlatformTile(platform: platform, installed: store.isInstalled(platform))
+                        }
                     }
                 }
-
+                .frame(maxWidth: wide ? 1140 : 640, alignment: .leading)
+                .padding(.horizontal, wide ? 32 : 18)
+                .padding(.top, wide ? 24 : 8)
+                .padding(.bottom, 120)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .padding(.bottom, 120)
         }
     }
 

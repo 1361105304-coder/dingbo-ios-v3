@@ -1,6 +1,6 @@
 workflows:
   dingbo-ios-unsigned:
-    name: DingBo 3.2.2 unsigned IPA
+    name: DingBo 3.2.3 iPhone + iPad unsigned IPA
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -27,12 +27,12 @@ workflows:
         script: |
           set -e
           cd ios
-          test -d build/Build/Products/Release-iphoneos/DingBo.app/PlugIns/DingBoBroadcast.appex
+          python3 ../tools/verify_ipad.py build/Build/Products/Release-iphoneos/DingBo.app
           rm -rf out
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/DingBo.app out/Payload/
           cd out
-          zip -qry ../DingBo-3.2.2-unsigned.ipa Payload
+          zip -qry ../DingBo-3.2.3-iPad-unsigned.ipa Payload
     artifacts:
-      - ios/DingBo-3.2.2-unsigned.ipa
+      - ios/DingBo-3.2.3-iPad-unsigned.ipa
       - ios/build.log

@@ -4,16 +4,33 @@ struct HomeView: View {
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                WatchHeroCard()
-                RoomInputCard()
-                RecentRoomsCard()
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 820
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: wide ? 24 : 16) {
+                    header
+                    if wide {
+                        HStack(alignment: .top, spacing: 24) {
+                            WatchHeroCard()
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                            VStack(alignment: .leading, spacing: 20) {
+                                RoomInputCard()
+                                RecentRoomsCard()
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    } else {
+                        WatchHeroCard()
+                        RoomInputCard()
+                        RecentRoomsCard()
+                    }
+                }
+                .frame(maxWidth: wide ? 1140 : 640, alignment: .leading)
+                .padding(.horizontal, wide ? 32 : 18)
+                .padding(.top, wide ? 24 : 8)
+                .padding(.bottom, 120)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .padding(.bottom, 120)
         }
     }
 

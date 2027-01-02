@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
@@ -7,18 +8,39 @@ struct SettingsView: View {
     @State private var showRingtoneImporter = false
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                appearanceSection
-                reminderSection
-                detectSection
-                toolsSection
-                aboutCard
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 820
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
+                    if wide {
+                        HStack(alignment: .top, spacing: 24) {
+                            VStack(alignment: .leading, spacing: 18) {
+                                appearanceSection
+                                reminderSection
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            VStack(alignment: .leading, spacing: 18) {
+                                detectSection
+                                toolsSection
+                                aboutCard
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                    } else {
+                        appearanceSection
+                        reminderSection
+                        detectSection
+                        toolsSection
+                        aboutCard
+                    }
+                }
+                .frame(maxWidth: wide ? 1140 : 640, alignment: .leading)
+                .padding(.horizontal, wide ? 32 : 18)
+                .padding(.top, wide ? 24 : 8)
+                .padding(.bottom, 120)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .padding(.bottom, 120)
         }
         .fileImporter(isPresented: $showRingtoneImporter,
                       allowedContentTypes: [.audio, UTType(filenameExtension: "m4r") ?? .audio]) { result in
@@ -129,7 +151,7 @@ struct SettingsView: View {
                 divider
                 ToggleRow(
                     title: "振动",
-                    
+                    subtitle: UIDevice.current.userInterfaceIdiom == .pad ? "部分设备不支持振动，以响铃为主" : nil,
                     isOn: $store.settings.vibrateEnabled
                 )
                 divider
